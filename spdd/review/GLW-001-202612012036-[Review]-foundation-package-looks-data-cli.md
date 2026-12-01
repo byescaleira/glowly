@@ -71,3 +71,20 @@ Nada além do pedido: sem rede, sem MCP, sem processamento de imagem. A única c
 ## Próximo passo
 
 Um `spdd-prompt-update` no mesmo canvas com todas as mudanças de comportamento e de sincronia acima, incluindo as permissões do projeto, com o ok do usuário; depois as correções de código e de dados num commit só e a re-revisão só das dimensões com bloqueador (canvas e segurança).
+
+## Re-revisão
+
+Em 2026-12-01, sobre `8ce2c54..8e04b0e`, só as dimensões que tiveram bloqueador, cada revisor com os bloqueadores dele.
+
+| Dimensão | Veredito | Bloqueador | Estado |
+| --- | --- | --- | --- |
+| Canvas | **Ready to Merge** | executável `glowly.cli:run` | resolvido: canvas e `pyproject.toml` em sincronia (operação 1 e Approach) |
+| Canvas | | assinatura `validate_catalog(catalog, phrases, hashes)` | resolvido: operação 7 e `src/glowly/catalog/validate.py` iguais |
+| Canvas | | `skin` em `violet` | resolvido: nenhum look com `skin` ou `palette` |
+| Segurança | **Aprovado** | `Bash(uv run *)` e `Bash(uv sync *)` no `.claude/settings.json` | resolvido: só os prefixos fechados do canvas |
+
+Nenhum dos dois revisores viu bloqueador novo no delta. As correções de nível deveria e detalhe entraram no mesmo commit `8e04b0e`. Também entrou a saturação dos looks, que a revisão não tinha apontado: uma conferência por script achou valores fora da tabela de tradução, e eles foram levados à faixa mais próxima da descrição de cada look.
+
+Ficou de fora:
+- o caminho do arquivo na coluna `File` ainda mostra um nome da lista quando o arquivo leva o nome do codinome, porque a guarda não lê nomes de arquivo; o item foi para o `docs/backlog.md`;
+- as frases "remove the", "replace the" e "crop the" continuam amplas, como a revisão recomendou.
