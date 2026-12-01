@@ -15,8 +15,7 @@ from glowly import __version__
 from glowly.catalog.docs import INTRO_TEMPLATE, LOOKS_DOC, docs_are_current, render_looks_md
 from glowly.catalog.issues import ValidationIssue, printable
 from glowly.catalog.loader import Catalog, load_catalog
-from glowly.catalog.rules import load_forbidden_phrases
-from glowly.catalog.schema import SCHEMA_FILE, schema_is_current, write_schema
+from glowly.catalog.schema import stale_schemas, write_schemas
 from glowly.catalog.validate import validate_catalog
 from glowly.guard.names import (
     GuardError,
@@ -30,6 +29,7 @@ from glowly.guard.names import (
 )
 from glowly.models.enums import Category, LookStatus, SceneType
 from glowly.paths import DataDirError, resolve_data_dir
+from glowly.prompts.compose import check_prompt_names, load_prompts
 
 HASHES_FILE = Path("guards") / "names.sha256"
 HASHES_LABEL = "data/guards/names.sha256"
@@ -188,8 +188,12 @@ def show_look(
 @data_app.command("validate", help="Validate the looks, the rules and the name guard.")
 def validate(ctx: typer.Context) -> None:
     data_dir, catalog = _catalog(ctx)
-    phrases, phrase_issues = load_forbidden_phrases(data_dir)
-    issues = phrase_issues + validate_catalog(catalog, phrases, _hashes(data_dir, required=False))
+    hashes = _hashes(data_dir, required=False)
+    prompts, issues = load_prompts(data_dir)
+    phrases = prompts.phrases if prompts is not None else []
+    issues = issues + validate_catalog(catalog, phrases, hashes)
+    if prompts is not None:
+        issues = issues + check_prompt_names(prompts, data_dir, hashes)
     if issues:
         _print_issues(issues)
         raise typer.Exit(code=EXIT_PROBLEMS)
@@ -219,22 +223,23 @@ def docs(
     typer.echo(f"wrote {LOOKS_DOC}")
 
 
-@data_app.command("schema", help="Generate data/schema/look.schema.json from the model.")
+@data_app.command("schema", help="Generate the JSON Schemas in data/schema from the models.")
 def schema(
     ctx: typer.Context,
     check: Annotated[
-        bool, typer.Option("--check", help="Fail if the file is out of date.")
+        bool, typer.Option("--check", help="Fail if a schema is out of date.")
     ] = False,
 ) -> None:
-    target = _data_dir(ctx) / SCHEMA_FILE
-    label = f"data/{SCHEMA_FILE}"
+    data_dir = _data_dir(ctx)
     if check:
-        if not schema_is_current(target):
-            _fail(f"{label} is out of date; run glowly data schema", EXIT_PROBLEMS)
-        typer.echo(f"{label} is up to date")
+        stale = stale_schemas(data_dir)
+        if stale:
+            names = ", ".join(f"data/{path}" for path in stale)
+            _fail(f"{names} out of date; run glowly data schema", EXIT_PROBLEMS)
+        typer.echo("data/schema is up to date")
         return
-    write_schema(target)
-    typer.echo(f"wrote {label}")
+    written = write_schemas(data_dir)
+    typer.echo(f"wrote {len(written)} schemas to data/schema")
 
 
 def _print_hits(hits: list[GuardHit]) -> None:

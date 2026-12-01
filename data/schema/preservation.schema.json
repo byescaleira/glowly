@@ -1,0 +1,23 @@
+{
+  "$id": "https://raw.githubusercontent.com/byescaleira/glowly/main/data/schema/preservation.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "keep": {
+      "items": {
+        "maxLength": 600,
+        "minLength": 1,
+        "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+        "type": "string"
+      },
+      "minItems": 1,
+      "title": "Keep",
+      "type": "array"
+    }
+  },
+  "required": [
+    "keep"
+  ],
+  "title": "Glowly preservation rules",
+  "type": "object"
+}
