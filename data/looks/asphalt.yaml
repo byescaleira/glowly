@@ -1,0 +1,60 @@
+codename: asphalt
+version: 1
+order: 8
+status: core
+category: street
+summary: Extreme-contrast black and white with clipped blacks, blown highlights and coarse grain.
+prompt_style: gritty black-and-white street photograph, extreme contrast, crushed clipped blacks, blown
+  highlights, coarse high-ISO film grain, raw and urgent mood
+look:
+  tone:
+    key: low
+    black_point: 0.0
+    white_point: 0.99
+    contrast: 0.92
+    midtone_slope: 1.4
+    highlight_rolloff: hard
+  balance:
+    shadows:
+      hue: 0.0
+      strength: 0.0
+    midtones:
+      hue: 0.0
+      strength: 0.0
+    highlights:
+      hue: 0.0
+      strength: 0.0
+  color:
+    saturation: 0.0
+  light:
+    intents:
+    - deepen_shadows
+    - low_key
+    quality: hard
+  texture:
+    grain:
+      amount: 0.75
+      size: 0.7
+    vignette: 0.15
+    monochrome: true
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - street_day
+    - street_night
+    - urban_neon
+    - event
+    framing:
+    - environmental
+    - medium
+  bad_for:
+    framing:
+    - closeup
+transferable: full

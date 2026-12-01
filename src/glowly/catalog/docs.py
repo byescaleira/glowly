@@ -20,8 +20,11 @@ def _words(value: str) -> str:
     return value.replace("_", " ")
 
 
+SOURCE_LABELS = {LightSource.OVERCAST: "overcast", LightSource.SUN: "sunlight"}
+
+
 def _source(source: LightSource) -> str:
-    return "overcast" if source is LightSource.OVERCAST else f"{_words(source)} light"
+    return SOURCE_LABELS.get(source, f"{_words(source)} light")
 
 
 def describe_scenes(scenes: SceneSet) -> list[str]:

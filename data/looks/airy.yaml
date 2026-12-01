@@ -1,0 +1,70 @@
+codename: airy
+version: 1
+order: 28
+status: beta
+category: trend
+summary: 'Light and airy: soft warm daylight, barely lifted blacks, muted greens and luminous skin.'
+prompt_style: bright light and airy look, soft slightly warm daylight, barely lifted blacks, clean creamy
+  highlights, muted greens, luminous skin, minimal grain
+look:
+  tone:
+    key: high
+    black_point: 0.03
+    white_point: 0.98
+    contrast: 0.42
+    midtone_slope: 0.9
+    highlight_rolloff: very_soft
+  balance:
+    shadows:
+      hue: 50.0
+      strength: 0.02
+    midtones:
+      hue: 60.0
+      strength: 0.03
+    highlights:
+      hue: 70.0
+      strength: 0.04
+  color:
+    saturation: 0.92
+    bands:
+      orange:
+        sat: 1.0
+        lum: 1.08
+      green:
+        sat: 0.75
+        lum: 1.0
+  light:
+    intents:
+    - high_key
+    - lift_shadows
+    - window_soft
+    quality: soft
+  texture:
+    grain:
+      amount: 0.05
+      size: 0.2
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - interior_natural
+    - event
+    - nature
+    - beach
+    light_sources:
+    - window
+    - overcast
+    - sun
+  bad_for:
+    scene_type:
+    - street_night
+    - urban_neon
+    time_of_day:
+    - night
+transferable: full

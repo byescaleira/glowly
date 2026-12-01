@@ -1,0 +1,69 @@
+codename: heirloom
+version: 1
+order: 25
+status: beta
+category: trend
+summary: 'Quiet luxury: low contrast, lifted shadows, muted greens and blues, cool-grey shadows, ivory
+  highlights.'
+prompt_style: quiet luxury editorial look, low contrast, softly restrained highlights, lifted shadows,
+  muted low-vibrance palette, desaturated greens and blues, cool grey shadows, warm ivory highlights,
+  light fine grain
+look:
+  tone:
+    key: mid
+    black_point: 0.06
+    white_point: 0.93
+    contrast: 0.44
+    midtone_slope: 0.9
+    highlight_rolloff: very_soft
+  balance:
+    shadows:
+      hue: 230.0
+      strength: 0.04
+    midtones:
+      hue: 0.0
+      strength: 0.0
+    highlights:
+      hue: 75.0
+      strength: 0.05
+  color:
+    saturation: 0.78
+    bands:
+      green:
+        sat: 0.7
+        lum: 1.0
+      aqua:
+        sat: 0.75
+        lum: 1.0
+      blue:
+        sat: 0.75
+        lum: 1.0
+  light:
+    intents:
+    - lift_shadows
+    - soft_highlight_rolloff
+    - overcast_soft
+    quality: soft
+  texture:
+    grain:
+      amount: 0.15
+      size: 0.25
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - coastal_town
+    - interior_natural
+    - restaurant
+    - street_day
+  bad_for:
+    scene_type:
+    - urban_neon
+    - street_night
+transferable: full

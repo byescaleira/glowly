@@ -1,0 +1,62 @@
+codename: matte
+version: 1
+order: 26
+status: beta
+category: trend
+summary: 'Faded matte film: lifted blacks, lowered whites, slightly warm-magenta balance and low saturation.'
+prompt_style: faded matte film look, lifted milky blacks, softened lowered whites, slightly warm magenta
+  balance, low saturation, muted blues and greens, fine grain
+look:
+  tone:
+    key: mid
+    black_point: 0.11
+    white_point: 0.92
+    contrast: 0.4
+    midtone_slope: 0.9
+    highlight_rolloff: very_soft
+  balance:
+    shadows:
+      hue: 330.0
+      strength: 0.03
+    midtones:
+      hue: 40.0
+      strength: 0.03
+    highlights:
+      hue: 60.0
+      strength: 0.04
+  color:
+    saturation: 0.82
+    bands:
+      green:
+        sat: 0.75
+        lum: 1.0
+      blue:
+        sat: 0.8
+        lum: 1.0
+  light:
+    intents:
+    - lift_shadows
+    - highlight_haze
+    quality: soft
+  texture:
+    grain:
+      amount: 0.2
+      size: 0.3
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - interior_natural
+    - street_day
+    - coastal_town
+    - restaurant
+  bad_for:
+    scene_type:
+    - urban_neon
+transferable: full

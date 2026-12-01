@@ -1,0 +1,77 @@
+codename: umbrella
+version: 1
+order: 6
+status: core
+category: street
+summary: Overcast softness, low saturation with reds and oranges kept alive, soft haze and medium grain.
+prompt_style: soft overcast daylight, muted low-saturation palette where reds and oranges stay vivid,
+  slightly magenta-brown shadows, gentle low-contrast curve, soft haze in the highlights, medium film
+  grain, calm painterly mood
+look:
+  tone:
+    key: mid
+    black_point: 0.05
+    white_point: 0.94
+    contrast: 0.45
+    midtone_slope: 0.95
+    highlight_rolloff: very_soft
+  balance:
+    shadows:
+      hue: 330.0
+      strength: 0.04
+    midtones:
+      hue: 30.0
+      strength: 0.02
+    highlights:
+      hue: 70.0
+      strength: 0.03
+  color:
+    saturation: 0.7
+    bands:
+      red:
+        sat: 1.25
+        lum: 1.0
+      orange:
+        sat: 1.15
+        lum: 1.0
+      yellow:
+        sat: 0.8
+        lum: 1.0
+      green:
+        sat: 0.6
+        lum: 1.0
+      aqua:
+        sat: 0.65
+        lum: 1.0
+      blue:
+        sat: 0.7
+        lum: 1.0
+  light:
+    intents:
+    - overcast_soft
+    - highlight_haze
+    quality: soft
+  texture:
+    grain:
+      amount: 0.35
+      size: 0.45
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - street_day
+    - coastal_town
+    setting:
+    - outdoor
+    light_sources:
+    - overcast
+  bad_for:
+    light_quality:
+    - hard
+transferable: full

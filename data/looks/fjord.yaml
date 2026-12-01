@@ -1,0 +1,71 @@
+codename: fjord
+version: 1
+order: 32
+status: beta
+category: travel
+summary: 'Cool twilight take on ember: blue-hour tones, soft highlights and deep cool shadows.'
+prompt_style: cool twilight blue-hour look, deep cool blue shadows, soft pale highlights, calm muted cold
+  palette with a faint warm glow on the horizon
+variant_of: ember
+look:
+  tone:
+    key: low
+    black_point: 0.02
+    white_point: 0.95
+    contrast: 0.58
+    midtone_slope: 1.0
+    highlight_rolloff: soft
+  balance:
+    shadows:
+      hue: 225.0
+      strength: 0.09
+    midtones:
+      hue: 220.0
+      strength: 0.05
+    highlights:
+      hue: 60.0
+      strength: 0.03
+  color:
+    saturation: 0.9
+    bands:
+      orange:
+        sat: 0.9
+        lum: 1.0
+      aqua:
+        sat: 1.05
+        lum: 1.0
+      blue:
+        sat: 1.1
+        lum: 1.0
+  light:
+    intents:
+    - blue_hour_cool
+    - cool_ambient
+    quality: soft
+  texture:
+    grain:
+      amount: 0.0
+      size: 0.0
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - mountain
+    - snow
+    - nature
+    - coastal_town
+    time_of_day:
+    - blue_hour
+    - sunrise
+  bad_for:
+    scene_type:
+    - interior_artificial
+    time_of_day:
+    - midday
+transferable: full

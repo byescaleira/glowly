@@ -1,0 +1,68 @@
+codename: alpine
+version: 1
+order: 3
+status: core
+category: travel
+summary: Subtle, timeless grade with true skin, restrained greens and medium contrast.
+prompt_style: subtle timeless natural grade, true-to-life skin tones, restrained and slightly cool greens,
+  clear natural blues, gentle medium contrast, clean shadows, no visible grain
+look:
+  tone:
+    key: mid
+    black_point: 0.02
+    white_point: 0.96
+    contrast: 0.58
+    midtone_slope: 1.0
+    highlight_rolloff: soft
+  balance:
+    shadows:
+      hue: 215.0
+      strength: 0.03
+    midtones:
+      hue: 0.0
+      strength: 0.0
+    highlights:
+      hue: 60.0
+      strength: 0.03
+  color:
+    saturation: 0.95
+    bands:
+      green:
+        sat: 0.8
+        lum: 0.97
+      yellow:
+        sat: 0.9
+        lum: 1.0
+  light:
+    intents:
+    - cool_ambient
+    - soft_highlight_rolloff
+    quality: soft
+  texture:
+    grain:
+      amount: 0.0
+      size: 0.0
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - mountain
+    - nature
+    - snow
+    setting:
+    - outdoor
+  bad_for:
+    scene_type:
+    - street_night
+    - urban_neon
+    light_sources:
+    - mixed
+    - neon
+    - tungsten
+transferable: full

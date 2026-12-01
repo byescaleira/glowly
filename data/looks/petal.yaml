@@ -1,0 +1,74 @@
+codename: petal
+version: 1
+order: 9
+status: core
+category: lifestyle
+summary: High-key pastels with lifted blacks, low saturation, a soft cyan cast in the highlights and light
+  grain.
+prompt_style: airy high-key everyday photograph, bright soft diffuse light, lifted milky blacks, gentle
+  low-saturation pastel palette, faint cyan tint in the highlights, delicate light grain, calm and luminous
+look:
+  tone:
+    key: high
+    black_point: 0.07
+    white_point: 0.98
+    contrast: 0.4
+    midtone_slope: 0.9
+    highlight_rolloff: very_soft
+  balance:
+    shadows:
+      hue: 200.0
+      strength: 0.03
+    midtones:
+      hue: 180.0
+      strength: 0.02
+    highlights:
+      hue: 195.0
+      strength: 0.04
+  color:
+    saturation: 0.75
+    bands:
+      red:
+        sat: 0.85
+        lum: 1.0
+      orange:
+        sat: 0.9
+        lum: 1.06
+      green:
+        sat: 0.75
+        lum: 1.05
+  light:
+    intents:
+    - high_key
+    - lift_shadows
+    - window_soft
+    quality: soft
+  texture:
+    grain:
+      amount: 0.15
+      size: 0.25
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - interior_natural
+    - nature
+    time_of_day:
+    - morning
+    - sunrise
+    light_sources:
+    - window
+    - overcast
+  bad_for:
+    scene_type:
+    - street_night
+    - urban_neon
+    time_of_day:
+    - night
+transferable: full

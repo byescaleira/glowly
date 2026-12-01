@@ -1,0 +1,70 @@
+codename: marigold
+version: 1
+order: 17
+status: beta
+category: film
+summary: Warm, punchy consumer film with vivid yellows and oranges and medium grain.
+prompt_style: warm punchy consumer color film, vivid saturated yellows and oranges, slightly yellow highlights,
+  summer warmth, medium visible grain
+look:
+  tone:
+    key: mid
+    black_point: 0.03
+    white_point: 0.96
+    contrast: 0.62
+    midtone_slope: 1.08
+    highlight_rolloff: soft
+  balance:
+    shadows:
+      hue: 60.0
+      strength: 0.03
+    midtones:
+      hue: 75.0
+      strength: 0.05
+    highlights:
+      hue: 85.0
+      strength: 0.09
+  color:
+    saturation: 1.15
+    bands:
+      orange:
+        sat: 1.2
+        lum: 1.03
+      yellow:
+        sat: 1.25
+        lum: 1.0
+      blue:
+        sat: 0.9
+        lum: 1.0
+  light:
+    intents:
+    - golden_hour_warmth
+    - warm_low_key
+    quality: soft
+  texture:
+    grain:
+      amount: 0.35
+      size: 0.4
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - beach
+    - coastal_town
+    - nature
+    - street_day
+    setting:
+    - outdoor
+    time_of_day:
+    - afternoon
+    - golden_hour
+  bad_for:
+    time_of_day:
+    - night
+transferable: full

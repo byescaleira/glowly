@@ -1,0 +1,77 @@
+codename: linen
+version: 1
+order: 10
+status: core
+category: fashion
+summary: Natural light with soft medium-format color, low contrast, visible grain and matte skin.
+prompt_style: natural daylight editorial portrait look, soft medium-format film color, neutral to slightly
+  warm balance, low contrast with open shadows, matte unretouched skin, visible fine film grain, quiet
+  and unglamorous
+look:
+  tone:
+    key: mid
+    black_point: 0.04
+    white_point: 0.95
+    contrast: 0.48
+    midtone_slope: 0.95
+    highlight_rolloff: soft
+  balance:
+    shadows:
+      hue: 40.0
+      strength: 0.02
+    midtones:
+      hue: 60.0
+      strength: 0.03
+    highlights:
+      hue: 70.0
+      strength: 0.04
+  color:
+    saturation: 0.9
+    bands:
+      green:
+        sat: 0.85
+        lum: 1.0
+      blue:
+        sat: 0.9
+        lum: 1.0
+      orange:
+        sat: 1.0
+        lum: 1.02
+  light:
+    intents:
+    - window_soft
+    - lift_shadows
+    quality: soft
+  texture:
+    grain:
+      amount: 0.3
+      size: 0.35
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - interior_natural
+    - coastal_town
+    - nature
+    - street_day
+    light_sources:
+    - window
+    - overcast
+    - sun
+    framing:
+    - closeup
+    - medium
+    - full_body
+  bad_for:
+    scene_type:
+    - street_night
+    - urban_neon
+    time_of_day:
+    - night
+transferable: full

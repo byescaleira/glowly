@@ -1,0 +1,66 @@
+codename: flashbulb
+version: 1
+order: 18
+status: beta
+category: fashion
+summary: 'Direct on-camera flash feel: bright skin, darker falloff behind and slightly washed color.'
+prompt_style: direct on-camera flash snapshot look, bright flash-lit skin with natural specular highlights,
+  darker light falloff behind the subject, slightly washed-out color, crisp medium-high contrast on the
+  subject
+look:
+  tone:
+    key: mid
+    black_point: 0.02
+    white_point: 0.98
+    contrast: 0.74
+    midtone_slope: 1.15
+    highlight_rolloff: hard
+  balance:
+    shadows:
+      hue: 220.0
+      strength: 0.03
+    midtones:
+      hue: 0.0
+      strength: 0.0
+    highlights:
+      hue: 60.0
+      strength: 0.02
+  color:
+    saturation: 0.9
+  light:
+    intents:
+    - flash_on_camera
+    - vignette_falloff
+    - deepen_shadows
+    quality: hard
+  texture:
+    grain:
+      amount: 0.15
+      size: 0.3
+    vignette: 0.3
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - event
+    - interior_artificial
+    - street_night
+    - restaurant
+    time_of_day:
+    - night
+    framing:
+    - closeup
+    - medium
+  bad_for:
+    scene_type:
+    - nature
+    - mountain
+    light_quality:
+    - soft
+transferable: partial

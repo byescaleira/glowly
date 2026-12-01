@@ -1,0 +1,73 @@
+codename: fern
+version: 1
+order: 15
+status: beta
+category: portrait
+summary: Restrained classic-chrome color with desaturated greens, soft warm skin and low contrast.
+prompt_style: restrained classic chrome film color, muted desaturated greens, soft warm skin, subdued
+  palette, low to medium contrast, natural soft light, gentle melancholic mood
+look:
+  tone:
+    key: mid
+    black_point: 0.04
+    white_point: 0.95
+    contrast: 0.52
+    midtone_slope: 0.95
+    highlight_rolloff: soft
+  balance:
+    shadows:
+      hue: 200.0
+      strength: 0.04
+    midtones:
+      hue: 0.0
+      strength: 0.0
+    highlights:
+      hue: 65.0
+      strength: 0.04
+  color:
+    saturation: 0.78
+    bands:
+      orange:
+        sat: 1.0
+        lum: 1.03
+      yellow:
+        sat: 0.75
+        lum: 1.0
+      green:
+        sat: 0.55
+        lum: 0.95
+      blue:
+        sat: 0.8
+        lum: 1.0
+  light:
+    intents:
+    - overcast_soft
+    - lift_shadows
+    quality: soft
+  texture:
+    grain:
+      amount: 0.15
+      size: 0.3
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - nature
+    - mountain
+    - street_day
+    setting:
+    - outdoor
+    light_sources:
+    - overcast
+    - sun
+  bad_for:
+    scene_type:
+    - street_night
+    - urban_neon
+transferable: full

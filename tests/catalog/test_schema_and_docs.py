@@ -56,7 +56,7 @@ def test_describe_scenes_reads_every_field() -> None:
             "setting": ["indoor"],
             "time_of_day": ["golden_hour"],
             "light_quality": ["hard"],
-            "light_sources": ["overcast", "neon"],
+            "light_sources": ["overcast", "sun", "neon"],
             "framing": ["closeup"],
         }
     )
@@ -66,6 +66,7 @@ def test_describe_scenes_reads_every_field() -> None:
         "golden hour",
         "hard light",
         "overcast",
+        "sunlight",
         "neon light",
         "closeup",
     ]
