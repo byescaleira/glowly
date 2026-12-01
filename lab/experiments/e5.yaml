@@ -1,0 +1,18 @@
+id: e5
+question: Which send size gives the best alignable edit for its cost?
+looks: [umbrella, neon]
+photos:
+  limit: 12
+  prefer_small: true
+variants:
+  - {name: side-1024, send_long_side: 1024}
+  - {name: side-2048, send_long_side: 2048}
+  - {name: side-3072, send_long_side: 3072}
+criteria:
+  - {name: editable, metric: frame_ok, comparator: eq, threshold: 1, min_share: 0.8}
+  - {name: aspect, metric: aspect_delta_pct, comparator: le, threshold: 2, min_share: 0.8}
+  - {name: look-arrives, metric: delta_e, comparator: ge, threshold: 2, min_share: 0.8}
+  - {name: image-tool-only, metric: foreign_tools, comparator: eq, threshold: 0, min_share: 1.0}
+  - {name: face-landmarks, metric: face_nme, comparator: le, threshold: 0.03, min_share: 0.8, blocking: false}
+  - {name: face-expression, metric: face_blendshape_max, comparator: le, threshold: 0.15, min_share: 0.8, blocking: false}
+after: [e9]

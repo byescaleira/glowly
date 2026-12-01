@@ -1,0 +1,20 @@
+id: e2
+question: Where should the preservation layer go, and does a JSON prompt beat prose?
+looks: [umbrella, neon]
+photos:
+  limit: 12
+variants:
+  - {name: start-prose, prompt: {position: start, format: prose}}
+  - {name: end-prose, prompt: {position: end, format: prose}}
+  - {name: both-prose, prompt: {position: both, format: prose}}
+  - {name: start-json, prompt: {position: start, format: json}}
+  - {name: end-json, prompt: {position: end, format: json}}
+  - {name: both-json, prompt: {position: both, format: json}}
+criteria:
+  - {name: editable, metric: frame_ok, comparator: eq, threshold: 1, min_share: 0.8}
+  - {name: aspect, metric: aspect_delta_pct, comparator: le, threshold: 2, min_share: 0.8}
+  - {name: look-arrives, metric: delta_e, comparator: ge, threshold: 2, min_share: 0.8}
+  - {name: image-tool-only, metric: foreign_tools, comparator: eq, threshold: 0, min_share: 1.0}
+  - {name: face-landmarks, metric: face_nme, comparator: le, threshold: 0.03, min_share: 0.8, blocking: false}
+  - {name: face-expression, metric: face_blendshape_max, comparator: le, threshold: 0.15, min_share: 0.8, blocking: false}
+after: [e9]
