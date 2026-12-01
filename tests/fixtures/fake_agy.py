@@ -1,0 +1,91 @@
+import json
+import os
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+from PIL import Image
+
+
+def emit(event: dict[str, object]) -> None:
+    print(json.dumps(event), flush=True)
+
+
+def regrade(drift: bool) -> None:
+    with Image.open("photo.jpg") as photo:
+        pixels = np.asarray(photo.convert("RGB"), dtype=np.float32) / 255.0
+    graded = np.clip((pixels * 1.15) ** 0.85, 0.0, 1.0)
+    if drift:
+        graded = np.roll(graded, round(graded.shape[1] * 0.05), axis=1)
+    Image.fromarray((graded * 255.0 + 0.5).astype(np.uint8)).save("out.png")
+
+
+def quota_reached() -> bool:
+    counter_path = os.environ.get("FAKE_AGY_COUNTER")
+    limit = int(os.environ.get("FAKE_AGY_QUOTA_AFTER", "0"))
+    if not counter_path or limit <= 0:
+        return False
+    counter = Path(counter_path)
+    count = int(counter.read_text("utf-8")) if counter.exists() else 0
+    counter.write_text(str(count + 1), "utf-8")
+    return count >= limit
+
+
+def probe(argv: list[str], mode: str) -> int | None:
+    if argv[:1] == ["--version"]:
+        print("agy 1.6.0")
+        return 0
+    if argv[:1] == ["models"]:
+        if mode == "logged-out":
+            print("Error: authentication required", file=sys.stderr)
+            return 1
+        print("nano-banana-2")
+        return 0
+    return None
+
+
+def main(argv: list[str]) -> int:
+    mode = os.environ.get("FAKE_AGY_MODE", "ok")
+    answered = probe(argv, mode)
+    if answered is not None:
+        return answered
+    record = os.environ.get("FAKE_AGY_ARGS")
+    if record:
+        state = {"argv": argv, "cwd": os.getcwd(), "files": sorted(os.listdir("."))}
+        Path(record).write_text(json.dumps(state), "utf-8")
+    emit(
+        {"type": "init", "cwd": os.getcwd(), "model": "nano-banana-2", "tools": ["generate_image"]}
+    )
+    if mode == "hang":
+        time.sleep(60)
+        return 0
+    if mode == "logged-out":
+        print("Error: authentication required", file=sys.stderr)
+        return 1
+    if mode == "quota" or quota_reached():
+        print("RESOURCE_EXHAUSTED: quota exceeded", file=sys.stderr)
+        emit({"type": "result", "status": "ERROR", "error": "quota exceeded"})
+        return 1
+    if mode == "safety":
+        emit({"type": "result", "status": "ERROR", "error": "IMAGE_SAFETY"})
+        return 1
+    if mode != "no-output":
+        regrade(mode == "drift")
+        emit(
+            {"type": "step_update", "tool_name": "generate_image", "tool_info": {"path": "out.png"}}
+        )
+    if mode == "shell":
+        emit({"type": "step_update", "tool_name": "run_command", "tool_info": {"command": "ls"}})
+    if mode == "extra-file":
+        Path("notes.txt").write_text("x", "utf-8")
+    if mode == "huge-stdout":
+        filler = "x" * 1000
+        for _ in range(6000):
+            print(filler)
+    emit({"type": "result", "status": "SUCCESS", "usage": {"total_tokens": 120}})
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
