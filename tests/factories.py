@@ -1,8 +1,8 @@
-from typing import Any
+from typing import cast
 
 
-def look_data(codename: str = "alpha", order: int = 1, **changes: Any) -> dict[str, Any]:
-    data: dict[str, Any] = {
+def look_data(codename: str = "alpha", order: int = 1, **changes: object) -> dict[str, object]:
+    data: dict[str, object] = {
         "codename": codename,
         "version": 1,
         "order": order,
@@ -40,4 +40,16 @@ def look_data(codename: str = "alpha", order: int = 1, **changes: Any) -> dict[s
         "transferable": "full",
     }
     data.update(changes)
+    return data
+
+
+def set_path(data: dict[str, object], dotted: str, value: object) -> dict[str, object]:
+    *parents, last = dotted.split(".")
+    node = data
+    for key in parents:
+        child = node[key]
+        if not isinstance(child, dict):
+            raise TypeError(f"{key} is not a mapping")
+        node = cast(dict[str, object], child)
+    node[last] = value
     return data

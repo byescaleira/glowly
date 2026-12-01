@@ -1,6 +1,5 @@
 import json
 from pathlib import Path
-from typing import Any
 
 from glowly.models.look import Look
 
@@ -9,8 +8,8 @@ SCHEMA_DIALECT = "https://json-schema.org/draft/2020-12/schema"
 SCHEMA_ID = "https://raw.githubusercontent.com/byescaleira/glowly/main/data/schema/look.schema.json"
 
 
-def look_schema() -> dict[str, Any]:
-    generated = Look.model_json_schema(mode="validation")
+def look_schema() -> dict[str, object]:
+    generated: dict[str, object] = Look.model_json_schema(mode="validation")
     body = {key: value for key, value in generated.items() if key != "title"}
     return {"$schema": SCHEMA_DIALECT, "$id": SCHEMA_ID, "title": "Glowly look", **body}
 

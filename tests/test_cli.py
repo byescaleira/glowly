@@ -3,7 +3,6 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any
 
 import pytest
 from typer.testing import CliRunner, Result
@@ -11,7 +10,7 @@ from typer.testing import CliRunner, Result
 from glowly import cli
 from glowly.cli import app
 from glowly.guard.names import normalize, term_hash
-from tests.factories import look_data
+from tests.factories import look_data, set_path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
@@ -23,14 +22,14 @@ def invoke(*args: str) -> Result:
     return runner.invoke(app, list(args), env=WIDE)
 
 
-def make_data(root: Path, looks: list[dict[str, Any]], hashes: list[str] | None = None) -> Path:
+def make_data(root: Path, looks: list[dict[str, object]], hashes: list[str] | None = None) -> Path:
     data_dir = root / "data"
     (data_dir / "looks").mkdir(parents=True)
     (data_dir / "rules").mkdir()
     (data_dir / "VERSION").write_text("0.1.0\n", encoding="utf-8")
     shutil.copy(DATA / "rules" / "forbidden-phrases.yaml", data_dir / "rules")
     for index, look in enumerate(looks):
-        name = look.pop("_file", f"{look['codename']}.yaml")
+        name = str(look.pop("_file", f"{look['codename']}.yaml"))
         look.setdefault("order", index + 1)
         (data_dir / "looks" / name).write_text(json.dumps(look), encoding="utf-8")
     if hashes is not None:
@@ -55,7 +54,7 @@ def test_validate_real_catalog() -> None:
 
 def test_validate_reports_the_range(tmp_path: Path) -> None:
     bad = look_data("alpha")
-    bad["look"]["tone"]["contrast"] = 1.4
+    set_path(bad, "look.tone.contrast", 1.4)
     data_dir = make_data(tmp_path, [bad])
     result = invoke("--data-dir", str(data_dir), "data", "validate")
     assert result.exit_code == 1
@@ -184,7 +183,7 @@ def test_guard_hash_writes_sorted_hashes(tmp_path: Path) -> None:
     assert len(lines) == 2
 
 
-def test_guard_scan(tmp_path: Path) -> None:
+def test_guard_scan(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     repo = tmp_path / "repo"
     data_dir = make_data(repo, [look_data("alpha")], [term_hash(normalize("Ada Example"))])
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
@@ -198,6 +197,7 @@ def test_guard_scan(tmp_path: Path) -> None:
     assert dirty.exit_code == 1
     assert "notes.md" in dirty.output
     assert "Ada" not in dirty.output
+    monkeypatch.chdir(repo)
     only = invoke("--data-dir", str(data_dir), "guard", "scan", "notes.md")
     assert only.exit_code == 1
 
@@ -229,3 +229,55 @@ def test_run_hides_traces_unless_debug(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "argv", ["glowly", "--debug"])
     with pytest.raises(RuntimeError, match="boom"):
         cli.run()
+
+
+def test_validate_warns_without_the_hash_file(tmp_path: Path) -> None:
+    data_dir = make_data(tmp_path, [look_data("alpha")])
+    result = invoke("--data-dir", str(data_dir), "data", "validate")
+    assert result.exit_code == 0
+    assert "name guard skipped: data/guards/names.sha256 is missing" in result.output
+    assert result.output.strip().endswith("1 looks valid, data 0.1.0")
+
+
+def test_control_characters_never_reach_the_terminal(tmp_path: Path) -> None:
+    look = look_data("alpha", summary="Warm light \x1b[2J and soft shadows.")
+    result = invoke("--data-dir", str(make_data(tmp_path, [look])), "data", "validate")
+    assert result.exit_code == 1
+    assert "text has a control character" in result.output
+    assert "\x1b" not in result.output
+
+
+def test_guard_scan_reads_paths_from_the_current_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    data_dir = make_data(tmp_path, [look_data("alpha")], [term_hash(normalize("Ada Example"))])
+    work = tmp_path / "work"
+    work.mkdir()
+    (work / "notes.md").write_text("like Ada\nExample\n", encoding="utf-8")
+    monkeypatch.chdir(work)
+    found = invoke("--data-dir", str(data_dir), "guard", "scan", "notes.md")
+    assert found.exit_code == 1
+    assert "Ada" not in found.output
+    missing = invoke("--data-dir", str(data_dir), "guard", "scan", "missing.md")
+    assert missing.exit_code == 2
+    assert "missing.md does not exist" in missing.output
+    folder = invoke("--data-dir", str(data_dir), "guard", "scan", ".")
+    assert folder.exit_code == 2
+    assert "is not a file" in folder.output
+
+
+def test_guard_hash_refuses_a_list_inside_the_current_git_repository(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    plain = repo / "names.txt"
+    plain.write_text("Ada Example\n", encoding="utf-8")
+    data_dir = make_data(tmp_path / "elsewhere", [look_data("alpha")])
+    monkeypatch.chdir(repo)
+    out = tmp_path / "hashes"
+    result = invoke("--data-dir", str(data_dir), "guard", "hash", str(plain), "--out", str(out))
+    assert result.exit_code == 2
+    assert "the plain list must live outside the repository" in result.output
+    assert not out.exists()

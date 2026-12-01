@@ -11,6 +11,7 @@ from glowly.paths import VERSION_FILE
 
 SEMVER = re.compile(r"^\d+\.\d+\.\d+$")
 LOOKS_FOLDER = "looks"
+MAX_YAML_BYTES = 64 * 1024
 
 
 @dataclass(frozen=True)
@@ -40,13 +41,26 @@ def read_data_version(data_dir: Path) -> tuple[str, list[ValidationIssue]]:
     return version, []
 
 
-def read_look(path: Path) -> tuple[Look | None, list[ValidationIssue]]:
+def read_yaml(path: Path) -> tuple[object, list[ValidationIssue]]:
+    if path.stat().st_size > MAX_YAML_BYTES:
+        hint = "keep each data file under 64 KiB"
+        return None, [ValidationIssue(path, "<file>", "file is larger than 64 KiB", hint)]
     try:
-        raw: object = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except yaml.YAMLError as error:
+        text = path.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return None, [ValidationIssue(path, "<file>", "file is not UTF-8", "save it as UTF-8")]
+    try:
+        return yaml.safe_load(text), []
+    except (yaml.YAMLError, ValueError) as error:
         mark = getattr(error, "problem_mark", None)
-        line = f" at line {mark.line + 1}" if mark is not None else ""
+        line = f" at line {mark.line + 1}" if isinstance(mark, yaml.Mark) else ""
         return None, [ValidationIssue(path, "<file>", f"invalid YAML{line}", "fix the syntax")]
+
+
+def read_look(path: Path) -> tuple[Look | None, list[ValidationIssue]]:
+    raw, issues = read_yaml(path)
+    if issues:
+        return None, issues
     if not isinstance(raw, dict):
         return None, [ValidationIssue(path, "<file>", "a look must be a mapping", "")]
     try:

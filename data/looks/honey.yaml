@@ -26,7 +26,7 @@ look:
       hue: 80.0
       strength: 0.07
   color:
-    saturation: 1.08
+    saturation: 1.2
     bands:
       orange:
         sat: 1.05
@@ -50,9 +50,9 @@ look:
   confidence:
     tone: 0.7
     balance: 0.7
-    color: 0.5
+    color: 0.4
     light: 0.4
-    texture: 0.6
+    texture: 0.4
 provenance: recipe
 fit:
   good_for:

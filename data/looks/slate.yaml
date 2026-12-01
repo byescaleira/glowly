@@ -47,9 +47,9 @@ look:
     quality: soft
   texture:
     grain:
-      amount: 0.25
-      size: 0.35
-    vignette: 0.15
+      amount: 0.3
+      size: 0.4
+    vignette: 0.1
   confidence:
     tone: 0.4
     balance: 0.4

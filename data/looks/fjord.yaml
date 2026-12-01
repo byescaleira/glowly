@@ -26,7 +26,7 @@ look:
       hue: 60.0
       strength: 0.03
   color:
-    saturation: 0.9
+    saturation: 0.8
     bands:
       orange:
         sat: 0.9

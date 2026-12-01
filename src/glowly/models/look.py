@@ -20,6 +20,7 @@ from glowly.models.enums import (
 )
 
 CODENAME_PATTERN = r"^[a-z][a-z0-9-]{2,23}$"
+PLAIN_TEXT_PATTERN = r"^[^\x00-\x1f\x7f]*$"
 
 Unit = Annotated[float, Field(ge=0.0, le=1.0)]
 Hue = Annotated[float, Field(ge=0.0, le=360.0)]
@@ -130,8 +131,12 @@ class Look(Frozen):
     order: Annotated[int, Field(ge=1)]
     status: LookStatus
     category: Category
-    summary: Annotated[str, StringConstraints(min_length=10, max_length=200)]
-    prompt_style: Annotated[str, StringConstraints(max_length=400)] | None = None
+    summary: Annotated[
+        str, StringConstraints(min_length=10, max_length=200, pattern=PLAIN_TEXT_PATTERN)
+    ]
+    prompt_style: (
+        Annotated[str, StringConstraints(max_length=400, pattern=PLAIN_TEXT_PATTERN)] | None
+    ) = None
     variant_of: Codename | None = None
     look: LookSpec
     provenance: Provenance

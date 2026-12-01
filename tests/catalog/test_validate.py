@@ -2,7 +2,7 @@ from pathlib import Path
 
 from glowly.catalog.loader import Catalog
 from glowly.catalog.rules import contains_phrase, first_forbidden_phrase, load_forbidden_phrases
-from glowly.catalog.validate import validate_catalog
+from glowly.catalog.validate import FLAGGED, validate_catalog
 from glowly.guard.names import normalize, term_hash
 from glowly.models.look import Look
 from tests.factories import look_data
@@ -41,6 +41,7 @@ def test_file_name_must_match_codename() -> None:
     catalog = _catalog((look, Path("data/looks/Neon Night.yaml")))
     [issue] = validate_catalog(catalog, PHRASES, frozenset())
     assert issue.message == "file name 'Neon Night.yaml' must be 'neon.yaml'"
+    assert issue.hint.endswith("codenames match ^[a-z][a-z0-9-]{2,23}$")
 
 
 def test_variant_of_unknown_look() -> None:
@@ -102,3 +103,27 @@ def test_load_forbidden_phrases_reports_bad_files(tmp_path: Path) -> None:
     (tmp_path / "rules" / "forbidden-phrases.yaml").write_text("- a\n", "utf-8")
     _, wrong = load_forbidden_phrases(tmp_path)
     assert wrong[0].message == "expected a 'phrases' list"
+
+
+def test_word_position_follows_the_guard_tokens() -> None:
+    hashes = frozenset({term_hash(normalize("Ada Example"))})
+    catalog = _catalog(_look(summary="Sun-kissed, artist's light like Ada Example."))
+    [issue] = validate_catalog(catalog, PHRASES, hashes)
+    assert issue.message == "possible artist name in look.summary (words 7-8)"
+
+
+def test_flagged_codename_is_hidden_in_every_message() -> None:
+    hashes = frozenset({term_hash(normalize("Ada Example")), term_hash(normalize("Bo Sample"))})
+    flagged = Look.model_validate(look_data("ada-example", 2, variant_of="alpha"))
+    catalog = _catalog(
+        _look("alpha", 1),
+        (flagged, Path("data/looks/x.yaml")),
+        _look("gamma", 3, variant_of="ada-example"),
+        _look("delta", 4, variant_of="bo-sample"),
+    )
+    messages = [issue.message for issue in validate_catalog(catalog, PHRASES, hashes)]
+    assert f"file name 'x.yaml' must be '{FLAGGED}.yaml'" in messages
+    assert f"'{FLAGGED}' is itself a variant" in messages
+    assert f"variant_of points to unknown look '{FLAGGED}'" in messages
+    assert "possible artist name in look.codename (words 1-2)" in messages
+    assert not any("example" in message or "sample" in message for message in messages)

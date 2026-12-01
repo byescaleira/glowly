@@ -54,7 +54,7 @@ look:
   texture:
     grain:
       amount: 0.35
-      size: 0.45
+      size: 0.4
   confidence:
     tone: 0.4
     balance: 0.4

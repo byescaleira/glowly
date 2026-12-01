@@ -660,6 +660,7 @@
       "anyOf": [
         {
           "maxLength": 400,
+          "pattern": "^[^\\x00-\\x1f\\x7f]*$",
           "type": "string"
         },
         {
@@ -678,6 +679,7 @@
     "summary": {
       "maxLength": 200,
       "minLength": 10,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
       "title": "Summary",
       "type": "string"
     },

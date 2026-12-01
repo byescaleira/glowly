@@ -11,7 +11,7 @@ look:
     key: mid
     black_point: 0.04
     white_point: 0.95
-    contrast: 0.52
+    contrast: 0.5
     midtone_slope: 0.95
     highlight_rolloff: soft
   balance:

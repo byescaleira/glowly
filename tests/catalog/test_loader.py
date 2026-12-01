@@ -1,15 +1,14 @@
 import json
 from pathlib import Path
-from typing import Any
 
 import pytest
 
 from glowly.catalog.loader import load_catalog
 from glowly.paths import DataDirError, find_data_dir, resolve_data_dir
-from tests.factories import look_data
+from tests.factories import look_data, set_path
 
 
-def write_data(root: Path, looks: list[dict[str, Any]], version: str = "0.1.0") -> Path:
+def write_data(root: Path, looks: list[dict[str, object]], version: str = "0.1.0") -> Path:
     data_dir = root / "data"
     (data_dir / "looks").mkdir(parents=True)
     (data_dir / "VERSION").write_text(f"{version}\n", encoding="utf-8")
@@ -33,7 +32,7 @@ def test_loads_looks_in_order(tmp_path: Path) -> None:
 
 def test_collects_every_problem_before_failing(tmp_path: Path) -> None:
     bad_range = look_data("alpha")
-    bad_range["look"]["tone"]["contrast"] = 1.4
+    set_path(bad_range, "look.tone.contrast", 1.4)
     data_dir = write_data(tmp_path, [bad_range, look_data("beta", inspired_by="x")])
     catalog, issues = load_catalog(data_dir)
     assert catalog is None
@@ -88,3 +87,18 @@ def test_resolve_data_dir_fails_with_a_clear_message(
     monkeypatch.delenv("GLOWLY_DATA_DIR", raising=False)
     with pytest.raises(DataDirError, match="pass --data-dir"):
         resolve_data_dir(None, cwd=tmp_path)
+
+
+def test_large_file_is_refused_before_parsing(tmp_path: Path) -> None:
+    data_dir = write_data(tmp_path, [])
+    (data_dir / "looks" / "big.yaml").write_text("a: [\n" + "x" * 64 * 1024, encoding="utf-8")
+    _, issues = load_catalog(data_dir)
+    assert [issue.message for issue in issues] == ["file is larger than 64 KiB"]
+
+
+def test_unreadable_text_is_a_file_problem(tmp_path: Path) -> None:
+    data_dir = write_data(tmp_path, [])
+    (data_dir / "looks" / "latin.yaml").write_bytes(b"summary: caf\xe9\n")
+    (data_dir / "looks" / "huge.yaml").write_text("order: " + "1" * 5000, encoding="utf-8")
+    _, issues = load_catalog(data_dir)
+    assert [issue.message for issue in issues] == ["invalid YAML", "file is not UTF-8"]

@@ -25,7 +25,7 @@ look:
       hue: 310.0
       strength: 0.05
   color:
-    saturation: 0.95
+    saturation: 1.0
     bands:
       green:
         sat: 0.8
@@ -39,9 +39,6 @@ look:
       magenta:
         sat: 1.15
         lum: 1.0
-    skin:
-      hue_offset_deg: 0.0
-      sat: 1.0
   light:
     intents:
     - lift_shadows

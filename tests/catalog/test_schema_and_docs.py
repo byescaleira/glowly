@@ -21,7 +21,9 @@ def test_schema_declares_dialect_and_forbids_extra_fields() -> None:
     assert schema["$schema"] == "https://json-schema.org/draft/2020-12/schema"
     assert schema["title"] == "Glowly look"
     assert schema["additionalProperties"] is False
-    assert "codename" in schema["required"]
+    required = schema["required"]
+    assert isinstance(required, list)
+    assert "codename" in required
 
 
 def test_schema_render_is_canonical(tmp_path: Path) -> None:

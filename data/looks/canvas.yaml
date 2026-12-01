@@ -46,7 +46,7 @@ look:
     grain:
       amount: 0.15
       size: 0.3
-    vignette: 0.3
+    vignette: 0.1
   confidence:
     tone: 0.4
     balance: 0.4

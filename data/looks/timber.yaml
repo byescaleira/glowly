@@ -25,7 +25,7 @@ look:
       hue: 65.0
       strength: 0.05
   color:
-    saturation: 0.95
+    saturation: 1.2
     bands:
       red:
         sat: 1.05
@@ -47,7 +47,7 @@ look:
   texture:
     grain:
       amount: 0.3
-      size: 0.35
+      size: 0.4
     vignette: 0.1
   confidence:
     tone: 0.4

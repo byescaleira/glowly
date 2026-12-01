@@ -3,12 +3,16 @@ from pathlib import Path
 from types import NoneType, UnionType
 from typing import Union, get_args, get_origin
 
-from annotated_types import Ge, Le
+from annotated_types import Ge, Gt, Le, Lt
 from pydantic import BaseModel, ValidationError
+
+from glowly.models.look import PLAIN_TEXT_PATTERN
 
 RANGE_ERRORS = frozenset(
     {"greater_than_equal", "less_than_equal", "greater_than", "less_than"},
 )
+SHOWN_LENGTH = 80
+CONTROL_CHARACTERS = {code: f"\\x{code:02x}" for code in (*range(0x20), *range(0x7F, 0xA0))}
 
 
 @dataclass(frozen=True, order=True)
@@ -17,6 +21,17 @@ class ValidationIssue:
     field: str
     message: str
     hint: str = ""
+
+
+def printable(text: str) -> str:
+    return text.translate(CONTROL_CHARACTERS)
+
+
+def shown_value(value: object) -> str:
+    text = printable(str(value))
+    if len(text) <= SHOWN_LENGTH:
+        return text
+    return f"{text[: SHOWN_LENGTH - 3]}..."
 
 
 def _strip_optional(annotation: object) -> object:
@@ -33,8 +48,12 @@ def _bounds(metadata: list[object]) -> tuple[float | None, float | None]:
     for item in metadata:
         if isinstance(item, Ge):
             low = float(str(item.ge))
+        elif isinstance(item, Gt):
+            low = float(str(item.gt))
         elif isinstance(item, Le):
             high = float(str(item.le))
+        elif isinstance(item, Lt):
+            high = float(str(item.lt))
     return low, high
 
 
@@ -70,20 +89,28 @@ def format_range(low: float | None, high: float | None) -> str:
 
 
 def _message(
-    model: type[BaseModel], kind: str, loc: tuple[int | str, ...], value: str, pattern: str
+    model: type[BaseModel], kind: str, loc: tuple[int | str, ...], received: object, pattern: str
 ) -> tuple[str, str]:
     if kind == "extra_forbidden":
-        name = str(loc[-1]) if loc else "?"
+        name = shown_value(loc[-1]) if loc else "?"
         return (
             f"unknown field '{name}'",
             "remove it; the allowed fields are in data/schema/look.schema.json",
         )
     if kind in RANGE_ERRORS:
-        low, high = field_bounds(model, loc)
-        allowed = format_range(low, high)
-        return f"value {value} is out of range {allowed}", f"use a value in {allowed}"
+        allowed = format_range(*field_bounds(model, loc))
+        return (
+            f"value {shown_value(received)} is out of range {allowed}",
+            f"use a value in {allowed}",
+        )
+    if kind == "string_pattern_mismatch" and pattern == PLAIN_TEXT_PATTERN:
+        return (
+            "text has a control character",
+            "remove tabs, line breaks and other control characters",
+        )
     if kind == "string_pattern_mismatch":
-        return f"'{value}' must match {pattern}", "use lowercase letters, digits and hyphens"
+        message = f"'{shown_value(received)}' must match {pattern}"
+        return message, "use lowercase letters, digits and hyphens"
     if kind == "missing":
         return "required field is missing", "add it; see data/schema/look.schema.json"
     return "", ""
@@ -95,12 +122,12 @@ def issues_from_validation_error(
     issues: list[ValidationIssue] = []
     for detail in error.errors():
         loc = tuple(detail["loc"])
-        field = ".".join(str(part) for part in loc) or "<root>"
+        field = shown_value(".".join(str(part) for part in loc)) or "<root>"
         context = detail.get("ctx") or {}
         pattern = str(context.get("pattern", ""))
-        value = str(detail.get("input", ""))
-        message, hint = _message(model, detail["type"], loc, value, pattern)
+        received: object = detail.get("input")
+        message, hint = _message(model, detail["type"], loc, received, pattern)
         if not message:
-            message = detail["msg"]
+            message = printable(detail["msg"])
         issues.append(ValidationIssue(path=path, field=field, message=message, hint=hint))
     return issues

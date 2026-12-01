@@ -1,9 +1,9 @@
 from pathlib import Path
 
-import yaml
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from glowly.catalog.issues import ValidationIssue
+from glowly.catalog.loader import read_yaml
 from glowly.guard.names import normalize
 
 FORBIDDEN_PHRASES_FILE = Path("rules") / "forbidden-phrases.yaml"
@@ -19,7 +19,9 @@ def load_forbidden_phrases(data_dir: Path) -> tuple[list[list[str]], list[Valida
     path = data_dir / FORBIDDEN_PHRASES_FILE
     if not path.is_file():
         return [], [ValidationIssue(path, "<file>", "forbidden phrases file is missing", "")]
-    raw: object = yaml.safe_load(path.read_text(encoding="utf-8"))
+    raw, issues = read_yaml(path)
+    if issues:
+        return [], issues
     try:
         rules = ForbiddenPhrases.model_validate(raw)
     except ValidationError:

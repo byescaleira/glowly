@@ -35,7 +35,7 @@ look:
     grain:
       amount: 0.75
       size: 0.7
-    vignette: 0.15
+    vignette: 0.1
     monochrome: true
   confidence:
     tone: 0.4

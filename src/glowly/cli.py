@@ -13,7 +13,7 @@ from rich.table import Table
 
 from glowly import __version__
 from glowly.catalog.docs import INTRO_TEMPLATE, LOOKS_DOC, docs_are_current, render_looks_md
-from glowly.catalog.issues import ValidationIssue
+from glowly.catalog.issues import ValidationIssue, printable
 from glowly.catalog.loader import Catalog, load_catalog
 from glowly.catalog.rules import load_forbidden_phrases
 from glowly.catalog.schema import SCHEMA_FILE, schema_is_current, write_schema
@@ -22,7 +22,9 @@ from glowly.guard.names import (
     GuardError,
     GuardHit,
     build_hashes,
+    ensure_outside,
     load_hashes,
+    repository_root,
     scan_files,
     scan_repository,
 )
@@ -30,6 +32,7 @@ from glowly.models.enums import Category, LookStatus, SceneType
 from glowly.paths import DataDirError, resolve_data_dir
 
 HASHES_FILE = Path("guards") / "names.sha256"
+HASHES_LABEL = "data/guards/names.sha256"
 EXIT_PROBLEMS = 1
 EXIT_USAGE = 2
 
@@ -60,8 +63,12 @@ def _state(ctx: typer.Context) -> State:
     return state if isinstance(state, State) else State(data_dir=None, debug=False)
 
 
+def _plain(text: str) -> str:
+    return escape(printable(text))
+
+
 def _fail(message: str, code: int) -> NoReturn:
-    errors.print(f"[bold red]error[/] {escape(message)}")
+    errors.print(f"[bold red]error[/] {_plain(message)}")
     raise typer.Exit(code=code)
 
 
@@ -80,7 +87,7 @@ def _print_issues(issues: list[ValidationIssue]) -> None:
     table.add_column("Fix")
     for issue in issues:
         cells = (str(issue.path), issue.field, issue.message, issue.hint)
-        table.add_row(*(escape(cell) for cell in cells))
+        table.add_row(*(_plain(cell) for cell in cells))
     errors.print(table)
 
 
@@ -98,6 +105,7 @@ def _hashes(data_dir: Path, required: bool) -> frozenset[str]:
     if not path.is_file():
         if required:
             _fail(f"{path} is missing; run glowly guard hash", EXIT_USAGE)
+        errors.print(f"[yellow]warning[/] name guard skipped: {HASHES_LABEL} is missing")
         return frozenset()
     try:
         return load_hashes(path)
@@ -152,7 +160,7 @@ def list_looks(
     table.add_column("Summary")
     for look in looks:
         cells = (look.codename, look.category, look.status, look.transferable, look.summary)
-        table.add_row(*(escape(cell) for cell in cells))
+        table.add_row(*(_plain(cell) for cell in cells))
     console.print(table)
 
 
@@ -172,7 +180,7 @@ def show_look(
         mode="json",
         include={"category", "status", "variant_of", "look", "fit", "provenance", "transferable"},
     )
-    panel = Panel(escape(look.summary), title=escape(look.codename), title_align="left")
+    panel = Panel(_plain(look.summary), title=_plain(look.codename), title_align="left")
     console.print(panel)
     console.print(JSON.from_data(details))
 
@@ -236,7 +244,7 @@ def _print_hits(hits: list[GuardHit]) -> None:
     table.add_column("Column", justify="right")
     table.add_column("Words", justify="right")
     for hit in hits:
-        table.add_row(escape(str(hit.path)), str(hit.line), str(hit.column), str(hit.words))
+        table.add_row(_plain(str(hit.path)), str(hit.line), str(hit.column), str(hit.words))
     errors.print(table)
 
 
@@ -247,7 +255,10 @@ def guard_hash(
     out: Annotated[Path, typer.Option("--out", help="Where to write the hashes.")],
 ) -> None:
     root = _data_dir(ctx).parent
+    git_root = repository_root(Path.cwd())
     try:
+        if git_root is not None:
+            ensure_outside(plain_list, git_root)
         hashes = build_hashes(plain_list, root)
     except GuardError as error:
         _fail(str(error), EXIT_USAGE)
@@ -258,27 +269,42 @@ def guard_hash(
     typer.echo(f"wrote {len(hashes)} hashes to {out}")
 
 
+def _existing_files(paths: list[Path], base: Path) -> list[Path]:
+    for path in paths:
+        target = base / path
+        if not target.exists():
+            _fail(f"{path} does not exist", EXIT_USAGE)
+        if not target.is_file():
+            _fail(f"{path} is not a file", EXIT_USAGE)
+    return paths
+
+
 @guard_app.command("scan", help="Scan tracked text files for possible artist names.")
 def guard_scan(
     ctx: typer.Context,
     paths: Annotated[
-        list[Path] | None, typer.Argument(help="Files to scan (default: every tracked file).")
+        list[Path] | None,
+        typer.Argument(
+            help="Files to scan, from the current folder (default: every tracked file)."
+        ),
     ] = None,
 ) -> None:
     data_dir = _data_dir(ctx)
-    root = data_dir.parent
     hashes = _hashes(data_dir, required=True)
     try:
         if paths:
-            hits, scanned = scan_files(root, paths, hashes)
+            cwd = Path.cwd()
+            hits, scanned = scan_files(cwd, _existing_files(paths, cwd), hashes)
+            label = "text files"
         else:
-            hits, scanned = scan_repository(root, hashes)
+            hits, scanned = scan_repository(data_dir.parent, hashes)
+            label = "tracked text files"
     except GuardError as error:
         _fail(str(error), EXIT_USAGE)
     if hits:
         _print_hits(hits)
         raise typer.Exit(code=EXIT_PROBLEMS)
-    typer.echo(f"0 hits in {scanned} tracked text files")
+    typer.echo(f"0 hits in {scanned} {label}")
 
 
 def run() -> None:
@@ -287,5 +313,5 @@ def run() -> None:
     except Exception as error:
         if "--debug" in sys.argv:
             raise
-        errors.print(f"[bold red]error[/] {escape(str(error))}")
+        errors.print(f"[bold red]error[/] {_plain(str(error))}")
         raise SystemExit(EXIT_PROBLEMS) from None

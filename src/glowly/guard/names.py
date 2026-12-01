@@ -75,8 +75,6 @@ def scan_text(text: str, hashes: frozenset[str], path: Path = Path("<text>")) ->
     for start, first in enumerate(tokens):
         window: list[str] = []
         for token in tokens[start : start + MAX_WORDS]:
-            if token.line != first.line:
-                break
             window.append(token.word)
             if term_hash(window) in hashes:
                 hits.append(
@@ -132,13 +130,30 @@ def scan_repository(root: Path, hashes: frozenset[str]) -> tuple[list[GuardHit],
     return scan_files(root, tracked_files(root), hashes)
 
 
+def repository_root(start: Path) -> Path | None:
+    try:
+        result = subprocess.run(
+            ["git", "rev-parse", "--show-toplevel"],
+            cwd=start,
+            check=True,
+            capture_output=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return Path(result.stdout.decode("utf-8").strip())
+
+
 def is_inside(path: Path, root: Path) -> bool:
     return path.resolve().is_relative_to(root.resolve())
 
 
-def build_hashes(plain_list: Path, repo_root: Path) -> list[str]:
-    if is_inside(plain_list, repo_root):
+def ensure_outside(plain_list: Path, root: Path) -> None:
+    if is_inside(plain_list, root):
         raise GuardError("the plain list must live outside the repository")
+
+
+def build_hashes(plain_list: Path, repo_root: Path) -> list[str]:
+    ensure_outside(plain_list, repo_root)
     hashes: set[str] = set()
     for number, raw in enumerate(plain_list.read_text(encoding="utf-8").splitlines(), start=1):
         words = normalize(raw)

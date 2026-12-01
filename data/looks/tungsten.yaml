@@ -47,15 +47,15 @@ look:
     quality: mixed
   texture:
     grain:
-      amount: 0.55
-      size: 0.4
+      amount: 0.6
+      size: 0.7
     halation: 0.35
   confidence:
     tone: 0.7
     balance: 0.7
-    color: 0.5
+    color: 0.4
     light: 0.4
-    texture: 0.6
+    texture: 0.4
 provenance: recipe
 fit:
   good_for:

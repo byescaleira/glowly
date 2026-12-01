@@ -10,9 +10,11 @@
       "Bash(git log)",
       "Bash(git log *)",
       "Bash(uv sync)",
-      "Bash(uv sync *)",
-      "Bash(uv run *)",
-      "Bash(uv build *)",
+      "Bash(uv sync --frozen)",
+      "Bash(uv run pytest *)",
+      "Bash(uv run ruff *)",
+      "Bash(uv run pyright *)",
+      "Bash(uv run glowly *)",
       "Bash(scripts/verify.sh *)"
     ],
     "ask": [

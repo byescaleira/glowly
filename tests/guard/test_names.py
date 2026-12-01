@@ -7,9 +7,11 @@ from glowly.guard.names import (
     GuardError,
     GuardHit,
     build_hashes,
+    ensure_outside,
     fold,
     load_hashes,
     normalize,
+    repository_root,
     scan_repository,
     scan_text,
     term_hash,
@@ -34,8 +36,9 @@ def test_scan_finds_a_listed_name_without_returning_it() -> None:
     assert hits == [GuardHit(path=Path("<text>"), line=2, column=6, words=2)]
 
 
-def test_scan_ignores_names_split_across_lines() -> None:
-    assert scan_text("Ada\nExample", _hashes("Ada Example")) == []
+def test_scan_finds_names_split_across_lines() -> None:
+    hits = scan_text("by Ada\nExample", _hashes("Ada Example"))
+    assert hits == [GuardHit(path=Path("<text>"), line=1, column=4, words=2)]
 
 
 def test_scan_matches_accented_spellings() -> None:
@@ -89,3 +92,19 @@ def test_scan_repository_reads_tracked_text_files(tmp_path: Path) -> None:
     hits, scanned = scan_repository(tmp_path, _hashes("Ada Example"))
     assert scanned == 1
     assert hits == [GuardHit(path=Path("notes.md"), line=1, column=13, words=2)]
+
+
+def test_repository_root(tmp_path: Path) -> None:
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    nested = tmp_path / "a"
+    nested.mkdir()
+    root = repository_root(nested)
+    assert root is not None
+    assert root.resolve() == tmp_path.resolve()
+    assert repository_root(tmp_path / "missing") is None
+
+
+def test_ensure_outside(tmp_path: Path) -> None:
+    ensure_outside(tmp_path / "names.txt", tmp_path / "repo")
+    with pytest.raises(GuardError, match="must live outside the repository"):
+        ensure_outside(tmp_path / "repo" / "names.txt", tmp_path / "repo")

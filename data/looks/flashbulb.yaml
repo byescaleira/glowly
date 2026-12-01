@@ -26,7 +26,7 @@ look:
       hue: 60.0
       strength: 0.02
   color:
-    saturation: 0.9
+    saturation: 0.8
   light:
     intents:
     - flash_on_camera
@@ -37,7 +37,7 @@ look:
     grain:
       amount: 0.15
       size: 0.3
-    vignette: 0.3
+    vignette: 0.35
   confidence:
     tone: 0.4
     balance: 0.4
