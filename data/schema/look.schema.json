@@ -1,0 +1,722 @@
+{
+  "$defs": {
+    "Balance": {
+      "additionalProperties": false,
+      "properties": {
+        "highlights": {
+          "$ref": "#/$defs/HueShift"
+        },
+        "midtones": {
+          "$ref": "#/$defs/HueShift"
+        },
+        "shadows": {
+          "$ref": "#/$defs/HueShift"
+        }
+      },
+      "required": [
+        "shadows",
+        "midtones",
+        "highlights"
+      ],
+      "title": "Balance",
+      "type": "object"
+    },
+    "Band": {
+      "enum": [
+        "red",
+        "orange",
+        "yellow",
+        "green",
+        "aqua",
+        "blue",
+        "purple",
+        "magenta"
+      ],
+      "title": "Band",
+      "type": "string"
+    },
+    "BandAdjust": {
+      "additionalProperties": false,
+      "properties": {
+        "lum": {
+          "default": 1.0,
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "title": "Lum",
+          "type": "number"
+        },
+        "sat": {
+          "default": 1.0,
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "title": "Sat",
+          "type": "number"
+        }
+      },
+      "title": "BandAdjust",
+      "type": "object"
+    },
+    "Category": {
+      "enum": [
+        "travel",
+        "street",
+        "portrait",
+        "fashion",
+        "lifestyle",
+        "film",
+        "trend"
+      ],
+      "title": "Category",
+      "type": "string"
+    },
+    "Color": {
+      "additionalProperties": false,
+      "properties": {
+        "bands": {
+          "additionalProperties": {
+            "$ref": "#/$defs/BandAdjust"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/Band"
+          },
+          "title": "Bands",
+          "type": "object"
+        },
+        "palette": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/PaletteSwatch"
+          },
+          "title": "Palette",
+          "type": "array"
+        },
+        "saturation": {
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "title": "Saturation",
+          "type": "number"
+        },
+        "skin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SkinAdjust"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "saturation"
+      ],
+      "title": "Color",
+      "type": "object"
+    },
+    "Confidence": {
+      "additionalProperties": false,
+      "properties": {
+        "balance": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Balance",
+          "type": "number"
+        },
+        "color": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Color",
+          "type": "number"
+        },
+        "light": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Light",
+          "type": "number"
+        },
+        "texture": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Texture",
+          "type": "number"
+        },
+        "tone": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Tone",
+          "type": "number"
+        }
+      },
+      "required": [
+        "tone",
+        "balance",
+        "color",
+        "light",
+        "texture"
+      ],
+      "title": "Confidence",
+      "type": "object"
+    },
+    "Fit": {
+      "additionalProperties": false,
+      "properties": {
+        "bad_for": {
+          "$ref": "#/$defs/SceneSet",
+          "default": {
+            "framing": [],
+            "light_quality": [],
+            "light_sources": [],
+            "scene_type": [],
+            "setting": [],
+            "time_of_day": []
+          }
+        },
+        "good_for": {
+          "$ref": "#/$defs/SceneSet"
+        },
+        "requires": {
+          "$ref": "#/$defs/SceneSet",
+          "default": {
+            "framing": [],
+            "light_quality": [],
+            "light_sources": [],
+            "scene_type": [],
+            "setting": [],
+            "time_of_day": []
+          }
+        }
+      },
+      "required": [
+        "good_for"
+      ],
+      "title": "Fit",
+      "type": "object"
+    },
+    "Framing": {
+      "enum": [
+        "closeup",
+        "medium",
+        "full_body",
+        "environmental",
+        "group"
+      ],
+      "title": "Framing",
+      "type": "string"
+    },
+    "Grain": {
+      "additionalProperties": false,
+      "properties": {
+        "amount": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Amount",
+          "type": "number"
+        },
+        "size": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Size",
+          "type": "number"
+        }
+      },
+      "required": [
+        "amount",
+        "size"
+      ],
+      "title": "Grain",
+      "type": "object"
+    },
+    "HueShift": {
+      "additionalProperties": false,
+      "properties": {
+        "hue": {
+          "maximum": 360.0,
+          "minimum": 0.0,
+          "title": "Hue",
+          "type": "number"
+        },
+        "strength": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Strength",
+          "type": "number"
+        }
+      },
+      "required": [
+        "hue",
+        "strength"
+      ],
+      "title": "HueShift",
+      "type": "object"
+    },
+    "Key": {
+      "enum": [
+        "low",
+        "mid",
+        "high"
+      ],
+      "title": "Key",
+      "type": "string"
+    },
+    "Light": {
+      "additionalProperties": false,
+      "properties": {
+        "intents": {
+          "items": {
+            "$ref": "#/$defs/LightIntent"
+          },
+          "title": "Intents",
+          "type": "array"
+        },
+        "quality": {
+          "$ref": "#/$defs/LightQuality"
+        }
+      },
+      "required": [
+        "intents",
+        "quality"
+      ],
+      "title": "Light",
+      "type": "object"
+    },
+    "LightIntent": {
+      "enum": [
+        "warm_low_key",
+        "cool_ambient",
+        "lift_shadows",
+        "deepen_shadows",
+        "soft_highlight_rolloff",
+        "highlight_haze",
+        "backlight_rim",
+        "hard_sun",
+        "overcast_soft",
+        "window_soft",
+        "golden_hour_warmth",
+        "blue_hour_cool",
+        "neon_practicals",
+        "tungsten_practicals",
+        "flash_on_camera",
+        "high_key",
+        "low_key",
+        "vignette_falloff"
+      ],
+      "title": "LightIntent",
+      "type": "string"
+    },
+    "LightQuality": {
+      "enum": [
+        "hard",
+        "soft",
+        "mixed"
+      ],
+      "title": "LightQuality",
+      "type": "string"
+    },
+    "LightSource": {
+      "enum": [
+        "sun",
+        "overcast",
+        "window",
+        "tungsten",
+        "led",
+        "neon",
+        "flash",
+        "mixed"
+      ],
+      "title": "LightSource",
+      "type": "string"
+    },
+    "LookSpec": {
+      "additionalProperties": false,
+      "properties": {
+        "balance": {
+          "$ref": "#/$defs/Balance"
+        },
+        "color": {
+          "$ref": "#/$defs/Color"
+        },
+        "confidence": {
+          "$ref": "#/$defs/Confidence"
+        },
+        "light": {
+          "$ref": "#/$defs/Light"
+        },
+        "texture": {
+          "$ref": "#/$defs/Texture"
+        },
+        "tone": {
+          "$ref": "#/$defs/Tone"
+        }
+      },
+      "required": [
+        "tone",
+        "balance",
+        "color",
+        "light",
+        "texture",
+        "confidence"
+      ],
+      "title": "LookSpec",
+      "type": "object"
+    },
+    "LookStatus": {
+      "enum": [
+        "core",
+        "beta"
+      ],
+      "title": "LookStatus",
+      "type": "string"
+    },
+    "PaletteSwatch": {
+      "additionalProperties": false,
+      "properties": {
+        "a": {
+          "maximum": 0.5,
+          "minimum": -0.5,
+          "title": "A",
+          "type": "number"
+        },
+        "b": {
+          "maximum": 0.5,
+          "minimum": -0.5,
+          "title": "B",
+          "type": "number"
+        },
+        "lightness": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Lightness",
+          "type": "number"
+        },
+        "weight": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Weight",
+          "type": "number"
+        }
+      },
+      "required": [
+        "lightness",
+        "a",
+        "b",
+        "weight"
+      ],
+      "title": "PaletteSwatch",
+      "type": "object"
+    },
+    "Provenance": {
+      "enum": [
+        "estimated",
+        "recipe",
+        "measured"
+      ],
+      "title": "Provenance",
+      "type": "string"
+    },
+    "Rolloff": {
+      "enum": [
+        "hard",
+        "soft",
+        "very_soft"
+      ],
+      "title": "Rolloff",
+      "type": "string"
+    },
+    "SceneSet": {
+      "additionalProperties": false,
+      "properties": {
+        "framing": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Framing"
+          },
+          "title": "Framing",
+          "type": "array"
+        },
+        "light_quality": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LightQuality"
+          },
+          "title": "Light Quality",
+          "type": "array"
+        },
+        "light_sources": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/LightSource"
+          },
+          "title": "Light Sources",
+          "type": "array"
+        },
+        "scene_type": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/SceneType"
+          },
+          "title": "Scene Type",
+          "type": "array"
+        },
+        "setting": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/Setting"
+          },
+          "title": "Setting",
+          "type": "array"
+        },
+        "time_of_day": {
+          "default": [],
+          "items": {
+            "$ref": "#/$defs/TimeOfDay"
+          },
+          "title": "Time Of Day",
+          "type": "array"
+        }
+      },
+      "title": "SceneSet",
+      "type": "object"
+    },
+    "SceneType": {
+      "enum": [
+        "beach",
+        "coastal_town",
+        "street_day",
+        "street_night",
+        "urban_neon",
+        "interior_natural",
+        "interior_artificial",
+        "studio",
+        "nature",
+        "mountain",
+        "snow",
+        "desert",
+        "pool",
+        "restaurant",
+        "event",
+        "other"
+      ],
+      "title": "SceneType",
+      "type": "string"
+    },
+    "Setting": {
+      "enum": [
+        "indoor",
+        "outdoor",
+        "mixed"
+      ],
+      "title": "Setting",
+      "type": "string"
+    },
+    "SkinAdjust": {
+      "additionalProperties": false,
+      "properties": {
+        "hue_offset_deg": {
+          "maximum": 30.0,
+          "minimum": -30.0,
+          "title": "Hue Offset Deg",
+          "type": "number"
+        },
+        "sat": {
+          "maximum": 2.0,
+          "minimum": 0.0,
+          "title": "Sat",
+          "type": "number"
+        }
+      },
+      "required": [
+        "hue_offset_deg",
+        "sat"
+      ],
+      "title": "SkinAdjust",
+      "type": "object"
+    },
+    "Texture": {
+      "additionalProperties": false,
+      "properties": {
+        "grain": {
+          "$ref": "#/$defs/Grain"
+        },
+        "halation": {
+          "default": 0.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Halation",
+          "type": "number"
+        },
+        "monochrome": {
+          "default": false,
+          "title": "Monochrome",
+          "type": "boolean"
+        },
+        "vignette": {
+          "default": 0.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Vignette",
+          "type": "number"
+        }
+      },
+      "required": [
+        "grain"
+      ],
+      "title": "Texture",
+      "type": "object"
+    },
+    "TimeOfDay": {
+      "enum": [
+        "sunrise",
+        "morning",
+        "midday",
+        "afternoon",
+        "golden_hour",
+        "blue_hour",
+        "night",
+        "unknown"
+      ],
+      "title": "TimeOfDay",
+      "type": "string"
+    },
+    "Tone": {
+      "additionalProperties": false,
+      "properties": {
+        "black_point": {
+          "maximum": 0.25,
+          "minimum": 0.0,
+          "title": "Black Point",
+          "type": "number"
+        },
+        "contrast": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Contrast",
+          "type": "number"
+        },
+        "highlight_rolloff": {
+          "$ref": "#/$defs/Rolloff"
+        },
+        "key": {
+          "$ref": "#/$defs/Key"
+        },
+        "midtone_slope": {
+          "maximum": 2.0,
+          "minimum": 0.5,
+          "title": "Midtone Slope",
+          "type": "number"
+        },
+        "white_point": {
+          "maximum": 1.0,
+          "minimum": 0.75,
+          "title": "White Point",
+          "type": "number"
+        }
+      },
+      "required": [
+        "key",
+        "black_point",
+        "white_point",
+        "contrast",
+        "midtone_slope",
+        "highlight_rolloff"
+      ],
+      "title": "Tone",
+      "type": "object"
+    },
+    "Transferable": {
+      "enum": [
+        "full",
+        "partial",
+        "low"
+      ],
+      "title": "Transferable",
+      "type": "string"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/byescaleira/glowly/main/data/schema/look.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "category": {
+      "$ref": "#/$defs/Category"
+    },
+    "codename": {
+      "pattern": "^[a-z][a-z0-9-]{2,23}$",
+      "title": "Codename",
+      "type": "string"
+    },
+    "fit": {
+      "$ref": "#/$defs/Fit"
+    },
+    "look": {
+      "$ref": "#/$defs/LookSpec"
+    },
+    "order": {
+      "minimum": 1,
+      "title": "Order",
+      "type": "integer"
+    },
+    "prompt_style": {
+      "anyOf": [
+        {
+          "maxLength": 400,
+          "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Prompt Style"
+    },
+    "provenance": {
+      "$ref": "#/$defs/Provenance"
+    },
+    "status": {
+      "$ref": "#/$defs/LookStatus"
+    },
+    "summary": {
+      "maxLength": 200,
+      "minLength": 10,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+      "title": "Summary",
+      "type": "string"
+    },
+    "transferable": {
+      "$ref": "#/$defs/Transferable"
+    },
+    "variant_of": {
+      "anyOf": [
+        {
+          "pattern": "^[a-z][a-z0-9-]{2,23}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Variant Of"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "codename",
+    "version",
+    "order",
+    "status",
+    "category",
+    "summary",
+    "look",
+    "provenance",
+    "fit",
+    "transferable"
+  ],
+  "title": "Glowly look",
+  "type": "object"
+}

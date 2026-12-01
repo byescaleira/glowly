@@ -1,0 +1,68 @@
+codename: velvet
+version: 1
+order: 23
+status: beta
+category: fashion
+summary: High saturation with deep blacks, petrol-blue shadows and orange highlights.
+prompt_style: rich saturated studio color, deep velvety blacks, petrol-blue shadows, warm orange highlights,
+  deep reds and oranges, soft diffuse light
+look:
+  tone:
+    key: low
+    black_point: 0.01
+    white_point: 0.95
+    contrast: 0.7
+    midtone_slope: 1.1
+    highlight_rolloff: soft
+  balance:
+    shadows:
+      hue: 215.0
+      strength: 0.09
+    midtones:
+      hue: 0.0
+      strength: 0.0
+    highlights:
+      hue: 50.0
+      strength: 0.08
+  color:
+    saturation: 1.3
+    bands:
+      red:
+        sat: 1.3
+        lum: 1.0
+      orange:
+        sat: 1.25
+        lum: 1.0
+      blue:
+        sat: 1.2
+        lum: 1.0
+  light:
+    intents:
+    - deepen_shadows
+    - low_key
+    quality: soft
+  texture:
+    grain:
+      amount: 0.1
+      size: 0.25
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - studio
+    - interior_artificial
+    framing:
+    - closeup
+    - medium
+  bad_for:
+    scene_type:
+    - beach
+    - nature
+    - mountain
+transferable: partial

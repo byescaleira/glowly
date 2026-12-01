@@ -1,0 +1,81 @@
+codename: tungsten
+version: 1
+order: 12
+status: core
+category: film
+summary: 'Tungsten cinema film: cool balance, high saturation, strong highlights, grain and red halation.'
+prompt_style: tungsten-balanced cinema film at night, cool blue-cyan white balance, high saturation, strong
+  glowing highlights, red halation glow around every light source, strong film grain
+look:
+  tone:
+    key: low
+    black_point: 0.03
+    white_point: 0.98
+    contrast: 0.66
+    midtone_slope: 1.05
+    highlight_rolloff: soft
+  balance:
+    shadows:
+      hue: 210.0
+      strength: 0.08
+    midtones:
+      hue: 220.0
+      strength: 0.04
+    highlights:
+      hue: 25.0
+      strength: 0.04
+  color:
+    saturation: 1.3
+    bands:
+      red:
+        sat: 1.2
+        lum: 1.0
+      orange:
+        sat: 1.1
+        lum: 1.0
+      aqua:
+        sat: 1.15
+        lum: 1.0
+      blue:
+        sat: 1.2
+        lum: 1.0
+  light:
+    intents:
+    - tungsten_practicals
+    - neon_practicals
+    - cool_ambient
+    quality: mixed
+  texture:
+    grain:
+      amount: 0.6
+      size: 0.7
+    halation: 0.35
+  confidence:
+    tone: 0.7
+    balance: 0.7
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: recipe
+fit:
+  good_for:
+    scene_type:
+    - street_night
+    - urban_neon
+    - restaurant
+    - event
+    - interior_artificial
+    time_of_day:
+    - night
+    - blue_hour
+    light_sources:
+    - tungsten
+    - neon
+    - led
+  bad_for:
+    time_of_day:
+    - morning
+    - midday
+    light_sources:
+    - sun
+transferable: full

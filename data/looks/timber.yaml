@@ -1,0 +1,77 @@
+codename: timber
+version: 1
+order: 22
+status: beta
+category: lifestyle
+summary: Warm midtones, cool shadows, deep rich colors, muted greens and film grain.
+prompt_style: moody warm film look, warm amber midtones, cool teal shadows, deep rich colors, muted greens,
+  film grain, cozy autumn mood
+look:
+  tone:
+    key: mid
+    black_point: 0.03
+    white_point: 0.94
+    contrast: 0.6
+    midtone_slope: 1.05
+    highlight_rolloff: soft
+  balance:
+    shadows:
+      hue: 200.0
+      strength: 0.07
+    midtones:
+      hue: 60.0
+      strength: 0.05
+    highlights:
+      hue: 65.0
+      strength: 0.05
+  color:
+    saturation: 1.2
+    bands:
+      red:
+        sat: 1.05
+        lum: 1.0
+      orange:
+        sat: 1.1
+        lum: 1.0
+      yellow:
+        sat: 0.85
+        lum: 1.0
+      green:
+        sat: 0.65
+        lum: 1.0
+  light:
+    intents:
+    - warm_low_key
+    - deepen_shadows
+    quality: soft
+  texture:
+    grain:
+      amount: 0.3
+      size: 0.4
+    vignette: 0.1
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - street_day
+    - nature
+    - interior_natural
+    time_of_day:
+    - afternoon
+    - golden_hour
+    light_sources:
+    - overcast
+    - sun
+    - window
+  bad_for:
+    scene_type:
+    - beach
+    time_of_day:
+    - midday
+transferable: full

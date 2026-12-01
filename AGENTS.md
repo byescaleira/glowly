@@ -2,7 +2,7 @@
 
 Guia para qualquer agente de código (Claude Code, Codex, Cursor e afins) e para quem chega ao repositório. É a fonte compartilhada das regras, dos comandos e da estrutura; o `CLAUDE.md` importa este arquivo e acrescenta só o que é do Claude Code.
 
-Servidor MCP e CLI em Python que regrada fotos (luz, cor e grade) com o Nano Banana pela cota do plano Google AI da pessoa, sem mudar rosto, expressão, corpo, cabelo, roupa ou composição. O desenho completo está em [docs/brief.md](docs/brief.md). Em 2026-12-01 o repositório só tem documentação: o código começa na F1.
+Servidor MCP e CLI em Python que regrada fotos (luz, cor e grade) com o Nano Banana pela cota do plano Google AI da pessoa, sem mudar rosto, expressão, corpo, cabelo, roupa ou composição. O desenho completo está em [docs/brief.md](docs/brief.md). Desde a F1 (`GLW-001`), o repositório tem o pacote `glowly` com o modelo dos looks, os 32 looks como dados, a validação, a guarda de nomes e a CLI; servidor MCP, provedores e processamento de imagem vêm nas próximas fases.
 
 ## Regras
 
@@ -26,6 +26,20 @@ O repositório segue o SPDD (Structured-Prompt-Driven Development, do [open-spdd
 6. **Revisão e fechamento:** uma rodada de revisão sobre o diff da fase e um PR completo para a `development`.
 7. **Decisões** duradouras viram ADR em [docs/adr/](docs/adr/README.md), citado em Approach.
 
+## Comandos
+
+| Comando | Para quê |
+| --- | --- |
+| `uv sync` | Instala o pacote e as ferramentas de desenvolvimento |
+| `scripts/verify.sh --quick` | Antes de cada commit: formatação, lint, tipos, testes e dados |
+| `scripts/verify.sh --full` | Antes do merge da fase: o `--quick` mais esquema, `looks.md`, guarda de nomes no repositório inteiro e build |
+| `uv run glowly looks [--status --category --scene]` | Lista os looks |
+| `uv run glowly look <codinome>` | Mostra um look |
+| `uv run glowly data validate` | Valida os looks, as frases proibidas e os nomes |
+| `uv run glowly data docs` / `data schema` | Regenera `docs/looks.md` e `data/schema/look.schema.json` (com `--check`, só confere) |
+| `uv run glowly guard scan` | Procura nomes da lista nos arquivos rastreados, sem mostrar o nome |
+| `uv run glowly guard hash <lista> --out data/guards/names.sha256` | Gera os hashes a partir da lista em claro, que fica no workspace privado, nunca no repositório |
+
 ## Estrutura
 
 | Onde | O quê |
@@ -36,4 +50,8 @@ O repositório segue o SPDD (Structured-Prompt-Driven Development, do [open-spdd
 | `docs/adr/` | Decisões |
 | `docs/research/` | Pesquisas que sustentam o brief |
 | `spdd/` | Análises, canvases e revisões |
-| `src/glowly/`, `data/`, `tests/`, `lab/`, `eval/` | A partir da F1 |
+| `src/glowly/` | Pacote: `models/` (look e enums), `catalog/` (carregamento, regras, esquema, `looks.md`), `guard/` (nomes), `cli.py` |
+| `data/` | Dados abertos (CC BY 4.0): `looks/`, `schema/`, `rules/`, `guards/`, `VERSION` |
+| `tests/` | Testes por módulo, do catálogo real e da CLI |
+| `docs/eval-set.md` | Como montar o conjunto de avaliação, fora do repositório |
+| `lab/`, `eval/` | A partir da F2 |

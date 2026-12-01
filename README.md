@@ -72,7 +72,7 @@ Every look has a codename that describes its light and color, never the name of 
 | `honey` | ISO 400 color negative: open shadows, warm skin, fine grain | daylight portraits and travel |
 | `tungsten` | Tungsten cinema film: cool balance, saturated, red halation around lights | neon, night, bars |
 
-Eighteen more are in beta. The full catalog, with where each look fails, is in [docs/looks.md](docs/looks.md).
+Twenty more are in beta, two of them variants of core looks. The full catalog, with where each look fails, is in [docs/looks.md](docs/looks.md), generated from the open data in [`data/looks/`](data/looks).
 
 ## Match your references
 
@@ -155,10 +155,22 @@ There is nothing to install yet. The plan for 1.0 is one command that registers 
 uvx glowly setup
 ```
 
+### Contributing
+
+The package, the looks as open data and the maintenance CLI are in place; the MCP server comes in a later phase. With [uv](https://docs.astral.sh/uv/) installed:
+
+```sh
+uv sync
+uv run glowly looks --status core
+scripts/verify.sh --quick
+```
+
+A new look is one YAML file in `data/looks/` with a codename that describes its light and color. `uv run glowly data validate` checks it against the [schema](data/schema/look.schema.json), and `uv run glowly data docs` regenerates the catalog page.
+
 <details>
 <summary><b>All the documentation</b></summary>
 
-- [Brief: how Glowly works](docs/brief.md) and [the looks](docs/looks.md)
+- [Brief: how Glowly works](docs/brief.md), [the looks](docs/looks.md) and [the evaluation set](docs/eval-set.md)
 - [Constitution](docs/constitution.md) and [rules for agents](AGENTS.md)
 - [Decisions (ADRs)](docs/adr/README.md)
 - [Research](docs/research/README.md)

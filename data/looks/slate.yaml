@@ -1,0 +1,72 @@
+codename: slate
+version: 1
+order: 27
+status: beta
+category: trend
+summary: 'Dark and moody: S-curve contrast, muted greens and blues, luminous oranges and grain.'
+prompt_style: dark moody grade, strong S-curve contrast, deep shadows, desaturated greens and blues, luminous
+  warm skin and oranges, film grain, overcast drama
+look:
+  tone:
+    key: low
+    black_point: 0.02
+    white_point: 0.93
+    contrast: 0.7
+    midtone_slope: 1.15
+    highlight_rolloff: soft
+  balance:
+    shadows:
+      hue: 210.0
+      strength: 0.05
+    midtones:
+      hue: 0.0
+      strength: 0.0
+    highlights:
+      hue: 60.0
+      strength: 0.04
+  color:
+    saturation: 0.8
+    bands:
+      orange:
+        sat: 1.0
+        lum: 1.08
+      green:
+        sat: 0.6
+        lum: 1.0
+      aqua:
+        sat: 0.7
+        lum: 1.0
+      blue:
+        sat: 0.7
+        lum: 1.0
+  light:
+    intents:
+    - deepen_shadows
+    - low_key
+    - overcast_soft
+    quality: soft
+  texture:
+    grain:
+      amount: 0.3
+      size: 0.4
+    vignette: 0.1
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - street_day
+    - nature
+    - mountain
+    light_sources:
+    - overcast
+  bad_for:
+    scene_type:
+    - beach
+    - pool
+transferable: full

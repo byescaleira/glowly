@@ -1,0 +1,81 @@
+codename: fairylight
+version: 1
+order: 21
+status: beta
+category: portrait
+summary: Pink and blue night palette with crushed but soft blacks and protected skin.
+prompt_style: night portrait with soft pink and blue tones, glowing bokeh lights, crushed but soft blacks,
+  gentle low contrast, smooth natural skin tones
+look:
+  tone:
+    key: low
+    black_point: 0.0
+    white_point: 0.96
+    contrast: 0.5
+    midtone_slope: 1.0
+    highlight_rolloff: soft
+  balance:
+    shadows:
+      hue: 250.0
+      strength: 0.08
+    midtones:
+      hue: 300.0
+      strength: 0.03
+    highlights:
+      hue: 340.0
+      strength: 0.06
+  color:
+    saturation: 1.0
+    bands:
+      orange:
+        sat: 1.0
+        lum: 1.0
+      blue:
+        sat: 1.15
+        lum: 1.0
+      purple:
+        sat: 1.15
+        lum: 1.0
+      magenta:
+        sat: 1.2
+        lum: 1.0
+  light:
+    intents:
+    - neon_practicals
+    - low_key
+    - cool_ambient
+    quality: soft
+  texture:
+    grain:
+      amount: 0.0
+      size: 0.0
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - street_night
+    - urban_neon
+    - event
+    time_of_day:
+    - night
+    - blue_hour
+    framing:
+    - closeup
+    - medium
+  bad_for:
+    scene_type:
+    - beach
+    time_of_day:
+    - morning
+    - midday
+  requires:
+    time_of_day:
+    - night
+    - blue_hour
+transferable: partial

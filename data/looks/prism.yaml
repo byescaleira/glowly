@@ -1,0 +1,85 @@
+codename: prism
+version: 1
+order: 7
+status: core
+category: street
+summary: Pure saturated color blocks, complementary contrast, colored blacks and clean highlights.
+prompt_style: bold color-block photograph, pure saturated colors, strong complementary contrasts such
+  as blue against orange and magenta against green, dense colored blacks, clean highlights, moderate cinematic
+  film grain
+look:
+  tone:
+    key: mid
+    black_point: 0.02
+    white_point: 0.96
+    contrast: 0.72
+    midtone_slope: 1.15
+    highlight_rolloff: soft
+  balance:
+    shadows:
+      hue: 230.0
+      strength: 0.06
+    midtones:
+      hue: 0.0
+      strength: 0.0
+    highlights:
+      hue: 60.0
+      strength: 0.04
+  color:
+    saturation: 1.35
+    bands:
+      red:
+        sat: 1.3
+        lum: 1.0
+      orange:
+        sat: 1.25
+        lum: 1.0
+      yellow:
+        sat: 1.25
+        lum: 1.0
+      green:
+        sat: 1.2
+        lum: 1.0
+      aqua:
+        sat: 1.3
+        lum: 1.0
+      blue:
+        sat: 1.3
+        lum: 1.0
+      purple:
+        sat: 1.2
+        lum: 1.0
+      magenta:
+        sat: 1.3
+        lum: 1.0
+  light:
+    intents:
+    - hard_sun
+    - deepen_shadows
+    quality: mixed
+  texture:
+    grain:
+      amount: 0.3
+      size: 0.4
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - street_day
+    - interior_artificial
+    - coastal_town
+    - restaurant
+    light_sources:
+    - sun
+    - led
+    - neon
+  bad_for:
+    light_sources:
+    - overcast
+transferable: full
