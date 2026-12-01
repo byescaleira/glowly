@@ -21,3 +21,4 @@ Todas as mudanças relevantes do Glowly. O formato segue o [Keep a Changelog](ht
 ### Changed
 
 - `docs/looks.md` passa a ser gerado pelos dados e escrito em inglês.
+- Backlog e roadmap registram as novidades do Claude de 2026-11-24: tasks, elicitation e skills publicadas pelo servidor na F5, e o artifact instalado como app como alternativa à F7.
