@@ -8,3 +8,4 @@ O catálogo de referências que inspirou os looks cita fotógrafos pelo nome e p
 | --- | --- | --- |
 | 2026-12-01 | [Usar a assinatura Google em vez da API paga](2026-12-01-google-plan-routes.md) | Não há rota oficial que entregue o Nano Banana Pro pela cota da assinatura; o Antigravity CLI oficial, chamado sem modificação, usa a cota do plano com o Nano Banana 2 |
 | 2026-12-01 | [Como o Nano Banana funciona](2026-12-01-how-nano-banana-works.md) | O modelo reconstrói a imagem inteira: o pixel final tem de vir do original, e modelo, prompt e referências se decidem por experimento |
+| 2026-12-01 | [Artifacts como apps de desktop e MCP com tasks e skills](2026-12-01-claude-desktop-apps-and-mcp-tasks.md) | Tasks, elicitation e skills publicadas pelo servidor mudam o desenho da F5; um artifact instalado como app é alternativa à F7 em SwiftUI |

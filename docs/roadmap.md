@@ -19,4 +19,6 @@ O que o Glowly vai ganhar até a 1.0, por fase. Cada fase vira uma ou mais mudan
 | 4 | Looks e referências: `LookSpec`, vocabulário, análise de referências e ficha do look, compatibilidade física, `auto`, calibração visual do núcleo | numpy, Oklab | L | `GLW-004` | planejada |
 | 5 | Servidor e conexão: tools, resources, progresso, provedor `agy` de produção, teto local de cota, setup sem arquivo, lote | SDK MCP Python | L | `GLW-005` | planejada |
 | 6 | Distribuição 1.0: pacote `glowly` no PyPI, MCPB, registro oficial de MCP, documentação, `v1.0.0` com o ok do usuário | uv, MCPB | M | `GLW-006` | planejada |
-| 7 | App Mac (opcional): SwiftUI sobre a CLI | SwiftUI | L | `GLW-007` | opcional |
+| 7 | App de desktop (opcional): SwiftUI sobre a CLI ou artifact do Claude instalado como app, escolhido num ADR depois da F5 | SwiftUI ou artifact | L | `GLW-007` | opcional |
+
+**A F7 tem duas rotas desde 2026-11-24.** Um artifact do Claude pode ser instalado como app de desktop no Mac e no Windows, com notificação, barra de menus e, no acesso total, arquivos e processos, sem empacotar nem assinar. Ele chamaria o servidor do Glowly como MCP local e mostraria o lote e a cota. Os limites: só roda no app do Claude, logado e online, e o acesso total vale para apps feitos pela própria pessoa, então quem usa o projeto publicaria o HTML como artifact próprio. A escolha entre ele e o SwiftUI vai num ADR depois da F5 ([pesquisa](research/2026-12-01-claude-desktop-apps-and-mcp-tasks.md)).
