@@ -1,0 +1,62 @@
+# Laboratório do modelo
+
+O `glowly lab` mede, com fotos reais, como a ferramenta de imagem do Antigravity CLI edita uma foto: se a saída se alinha ao original, se o look chega, quanto a saída se desloca, quanto tempo e quanta cota cada tarefa gasta. Cada experimento tem critérios registrados antes de rodar, em `lab/experiments/`, e termina num ADR ([ADR 0008](adr/0008-run-the-model-lab-isolated-with-pre-registered-criteria.md)). O primeiro é o E9, que decide se a rota do plano serve ([ADR 0003](adr/0003-use-the-plan-quota-through-the-antigravity-cli.md)).
+
+## O que você precisa
+
+1. **Antigravity CLI instalado e logado.** Siga o passo oficial em https://antigravity.google/docs/getting-started e entre com a sua conta rodando `agy` uma vez no terminal. O Glowly nunca lê nem guarda a sua credencial, e nunca mexe na configuração do `agy`.
+2. **Pelo menos 6 fotos no conjunto de avaliação**, em `~/Pictures/Glowly Eval/`, montadas como manda o [guia do conjunto](eval-set.md): uma subpasta `NN-<enquadramento>-<cena>` por foto, com `photo.jpg` (ou `.heic`, `.png`, `.tiff`) e um `labels.yaml`. Toda pessoa reconhecível precisa de consentimento por escrito. Para o E9, a melhor mistura tem:
+   - um retrato fechado;
+   - um meio corpo;
+   - um corpo inteiro;
+   - um grupo;
+   - um perfil ou rosto pequeno;
+   - uma foto abaixo de 1024 px no lado maior.
+3. **O modelo de rosto**, baixado uma vez, com confirmação, por `glowly lab setup`: o arquivo `face_landmarker.task` (3,8 MB, Apache-2.0) do repositório oficial do MediaPipe no Hugging Face, conferido pelo SHA-256 fixado no código.
+
+## Passo a passo
+
+```text
+uv run glowly lab preflight      confere o agy, as fotos, o modelo e a cota de hoje, sem gastar cota
+uv run glowly lab setup          baixa o modelo de rosto (pergunta antes)
+uv run glowly lab list           mostra os experimentos e se podem rodar
+uv run glowly lab run e9 --dry-run   prepara as 12 tarefas sem chamar o agy
+uv run glowly lab run e9         mostra o total, pergunta e roda
+uv run glowly lab compare a.jpg b.jpg   mede uma edição qualquer contra o original
+```
+
+O `run` mostra quantas tarefas vai gastar e pergunta antes (`--yes` pula a pergunta). Ele respeita um teto de 20 tarefas por dia (`--daily-limit`) e para no primeiro sinal de cota esgotada. Cada tarefa tem no máximo 300 s (`--timeout`).
+
+## Onde fica cada coisa
+
+| O quê | Onde | Entra no git |
+| --- | --- | --- |
+| Fotos do conjunto | `~/Pictures/Glowly Eval/` | nunca |
+| Rodadas (cópia de envio, saída, saída alinhada, relato do `agy`, métricas) | `~/Pictures/Glowly Lab/<experimento>-<data>-<hora>/` | nunca |
+| Contagem da cota | `~/Library/Application Support/Glowly/quota.json` | nunca |
+| Modelo de rosto | `~/Library/Caches/Glowly/models/` | nunca |
+| Definições dos experimentos | `lab/experiments/` | sim |
+| Resultados (só ids de foto e métricas) | `lab/results/<experimento>.md` e `.csv` | sim |
+
+As pastas mudam pelas variáveis `GLOWLY_EVAL_DIR`, `GLOWLY_LAB_DIR`, `GLOWLY_STATE_DIR` e `GLOWLY_CACHE_DIR`. Um `agy` fora do PATH pode ser indicado por `GLOWLY_AGY`. O `scripts/verify.sh` recusa qualquer imagem rastreada dentro de `lab/`.
+
+## Como cada tarefa roda
+
+- A foto vira uma cópia de envio: orientação aplicada, sRGB, lado maior de 2048 px no E9, JPEG q95, sem EXIF, ICC nem GPS, com o nome `photo.jpg`.
+- O `agy` roda numa pasta temporária nova, que só tem essa cópia: `agy -p <tarefa> --output-format stream-json --mode accept-edits --sandbox`. Nunca roda com `--dangerously-skip-permissions`. A tarefa pede para editar `photo.jpg` com a ferramenta de imagem, repassar as instruções sem reescrever e salvar `out.png`.
+- O relato do `agy` mostra as ferramentas que o agente usou. Uma ferramenta de comando, um caminho fora da pasta ou um arquivo inesperado reprova a tarefa.
+- A saída é alinhada ao original e medida: enquadramento, proporção, tamanho, ΔE2000, SSIM de gradiente, landmarks e expressão do rosto.
+
+## Os experimentos
+
+| Experimento | Pergunta | Estado |
+| --- | --- | --- |
+| E9 | A rota do plano edita a foto de forma alinhável, e a que custo? | roda primeiro |
+| E2 | Onde vai a preservação, e JSON é melhor que texto corrido? | depois do E9 |
+| E3 | Texto descritivo ou números do look? | depois do E9 |
+| E5 | Que tamanho de envio dá a melhor edição pelo custo? | depois do E9 |
+| E8 | Quanto a saída se desloca com e sem o pedido de proporção? | depois do E9 |
+| E4 | Imagens de estilo ajudam ou vazam conteúdo? | espera as imagens de estilo (F3) |
+| E7 | Moderado e ampliado localmente ou forte direto? | espera a transferência (F3) |
+
+As corridas de E2, E3, E5 e E8 entram na `GLW-003`, com uma amostra desenhada pela cota que o E9 medir.

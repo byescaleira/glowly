@@ -36,9 +36,13 @@ O repositório segue o SPDD (Structured-Prompt-Driven Development, do [open-spdd
 | `uv run glowly looks [--status --category --scene]` | Lista os looks |
 | `uv run glowly look <codinome>` | Mostra um look |
 | `uv run glowly data validate` | Valida os looks, as frases proibidas e os nomes |
-| `uv run glowly data docs` / `data schema` | Regenera `docs/looks.md` e `data/schema/look.schema.json` (com `--check`, só confere) |
+| `uv run glowly data docs` / `data schema` | Regenera `docs/looks.md` e os esquemas em `data/schema/` (com `--check`, só confere) |
 | `uv run glowly guard scan` | Procura nomes da lista nos arquivos rastreados, sem mostrar o nome |
 | `uv run glowly guard hash <lista> --out data/guards/names.sha256` | Gera os hashes a partir da lista em claro, que fica no workspace privado, nunca no repositório |
+| `uv run glowly lab preflight` | Confere o `agy`, o conjunto de avaliação, o modelo de rosto e a cota de hoje, sem gastar cota |
+| `uv run glowly lab setup` | Baixa o modelo de rosto uma vez, conferido por SHA-256, com confirmação |
+| `uv run glowly lab list` / `lab run <exp> [--dry-run --photos --yes]` | Lista e roda os experimentos ([docs/lab.md](docs/lab.md)); `run` gasta cota do plano e pergunta antes |
+| `uv run glowly lab compare <original> <editada>` | Mede uma edição contra o original |
 
 ## Estrutura
 
@@ -50,8 +54,9 @@ O repositório segue o SPDD (Structured-Prompt-Driven Development, do [open-spdd
 | `docs/adr/` | Decisões |
 | `docs/research/` | Pesquisas que sustentam o brief |
 | `spdd/` | Análises, canvases e revisões |
-| `src/glowly/` | Pacote: `models/` (look e enums), `catalog/` (carregamento, regras, esquema, `looks.md`), `guard/` (nomes), `cli.py` |
-| `data/` | Dados abertos (CC BY 4.0): `looks/`, `schema/`, `rules/`, `guards/`, `VERSION` |
+| `src/glowly/` | Pacote: `models/` (look, rótulos e enums), `catalog/` (carregamento, regras, esquemas, `looks.md`), `guard/` (nomes), `prompts/` (camadas do prompt), `providers/` (o `agy`), `vision/` (imagem, cor, alinhamento, métricas, rostos), `lab/` (conjunto, cota, experimentos, execução, resultados), `cli.py` |
+| `data/` | Dados abertos (CC BY 4.0): `looks/`, `prompts/`, `schema/`, `rules/`, `guards/`, `VERSION` |
 | `tests/` | Testes por módulo, do catálogo real e da CLI |
 | `docs/eval-set.md` | Como montar o conjunto de avaliação, fora do repositório |
-| `lab/`, `eval/` | A partir da F2 |
+| `lab/` | Definições dos experimentos e resultados só com métricas; as rodadas ficam fora do repositório ([docs/lab.md](docs/lab.md)) |
+| `typings/` | Stubs mínimos de bibliotecas sem tipos (MediaPipe, pi-heif) para o pyright estrito |
