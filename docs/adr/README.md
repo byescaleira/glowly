@@ -25,3 +25,4 @@ Título do arquivo em inglês, conteúdo em pt-BR, uma decisão por ADR, número
 | [0005](0005-python-apache-and-cc-by.md) | Python com uv, Apache-2.0 no código e CC BY 4.0 nos dados | Proposto |
 | [0006](0006-pydantic-models-as-the-source-of-truth.md) | Modelos pydantic como fonte da verdade dos dados | Aceito |
 | [0007](0007-guard-artist-names-with-hashes.md) | Guardar nomes de artistas por hashes | Aceito |
+| [0008](0008-run-the-model-lab-isolated-with-pre-registered-criteria.md) | Rodar o laboratório do modelo isolado e com critérios registrados antes | Aceito |

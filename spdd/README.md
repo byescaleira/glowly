@@ -3,8 +3,9 @@
 Análises, canvases e revisões do Glowly no método SPDD (open-spdd). O desenho geral está em [docs/brief.md](../docs/brief.md) e as fases em [docs/roadmap.md](../docs/roadmap.md).
 
 - **Código do projeto:** `GLW`
-- **Próxima sequência:** `GLW-002`
+- **Próxima sequência:** `GLW-003`
 
 | ID | Canvas | Estado | Branch | PR |
 | --- | --- | --- | --- | --- |
 | `GLW-001` | [Fundação: pacote, looks como dados, validação e CLI](prompt/GLW-001-202612011956-[Feat]-foundation-package-looks-data-cli.md) ([análise](analysis/GLW-001-202612011951-[Analysis]-foundation-package-looks-data-cli.md)) | entregue em 2026-12-01 | `feature/foundation` | [#1](https://github.com/byescaleira/glowly/pull/1) |
+| `GLW-002` | [Laboratório do modelo: pipeline mínimo, `glowly lab` e o E9](prompt/GLW-002-202612020005-[Feat]-lab-pipeline-and-e9.md) ([análise](analysis/GLW-002-202612012358-[Analysis]-model-lab.md)) | em andamento (canvas aprovado em 2026-12-02) | `feature/model-lab` | — |

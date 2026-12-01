@@ -1,6 +1,6 @@
 [project]
 name = "glowly"
-version = "0.1.0"
+version = "0.2.0"
 description = "Relight, never retouch. An MCP server that regrades photos in a new light and hands back the same person."
 readme = "README.md"
 license = "Apache-2.0"
@@ -19,6 +19,10 @@ classifiers = [
 ]
 dependencies = [
   "annotated-types>=0.8,<1",
+  "mediapipe>=1.2,<2",
+  "numpy>=2",
+  "pi-heif>=1",
+  "pillow>=11",
   "pydantic>=2.14,<3",
   "pyyaml>=6.0.4,<7",
   "rich>=15,<16",
@@ -55,10 +59,12 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "PL"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["PLR2004"]
+"src/glowly/vision/faces.py" = ["PLC0415"]
 
 [tool.pyright]
 include = ["src", "tests"]
 typeCheckingMode = "strict"
+stubPath = "typings"
 pythonVersion = "3.12"
 
 [tool.pytest.ini_options]

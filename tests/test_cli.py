@@ -43,7 +43,7 @@ def make_data(root: Path, looks: list[dict[str, object]], hashes: list[str] | No
 def test_version() -> None:
     result = invoke("--version")
     assert result.exit_code == 0
-    assert result.output == "glowly 0.1.0\n"
+    assert result.output == "glowly 0.2.0\n"
 
 
 def test_validate_real_catalog() -> None:
