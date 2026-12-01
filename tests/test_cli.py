@@ -79,6 +79,13 @@ def test_validate_reports_duplicates_and_file_names(tmp_path: Path) -> None:
     assert "file name 'A B.yaml' must be 'alpha.yaml'" in result.output
 
 
+def test_validate_prints_the_codename_pattern_verbatim(tmp_path: Path) -> None:
+    data_dir = make_data(tmp_path, [look_data("Neon_Night", _file="x.yaml")])
+    result = invoke("--data-dir", str(data_dir), "data", "validate")
+    assert result.exit_code == 1
+    assert "^[a-z][a-z0-9-]{2,23}$" in result.output
+
+
 def test_validate_reports_unknown_field_and_variant(tmp_path: Path) -> None:
     data_dir = make_data(tmp_path, [look_data("alpha", inspired_by="x")])
     result = invoke("--data-dir", str(data_dir), "data", "validate")

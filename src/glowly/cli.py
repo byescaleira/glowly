@@ -7,6 +7,7 @@ from typing import Annotated, NoReturn
 import typer
 from rich.console import Console
 from rich.json import JSON
+from rich.markup import escape
 from rich.panel import Panel
 from rich.table import Table
 
@@ -60,7 +61,7 @@ def _state(ctx: typer.Context) -> State:
 
 
 def _fail(message: str, code: int) -> NoReturn:
-    errors.print(f"[bold red]error[/] {message}")
+    errors.print(f"[bold red]error[/] {escape(message)}")
     raise typer.Exit(code=code)
 
 
@@ -78,7 +79,8 @@ def _print_issues(issues: list[ValidationIssue]) -> None:
     table.add_column("Problem")
     table.add_column("Fix")
     for issue in issues:
-        table.add_row(str(issue.path), issue.field, issue.message, issue.hint)
+        cells = (str(issue.path), issue.field, issue.message, issue.hint)
+        table.add_row(*(escape(cell) for cell in cells))
     errors.print(table)
 
 
@@ -149,7 +151,8 @@ def list_looks(
     table.add_column("Transfer")
     table.add_column("Summary")
     for look in looks:
-        table.add_row(look.codename, look.category, look.status, look.transferable, look.summary)
+        cells = (look.codename, look.category, look.status, look.transferable, look.summary)
+        table.add_row(*(escape(cell) for cell in cells))
     console.print(table)
 
 
@@ -169,7 +172,8 @@ def show_look(
         mode="json",
         include={"category", "status", "variant_of", "look", "fit", "provenance", "transferable"},
     )
-    console.print(Panel(look.summary, title=look.codename, title_align="left"))
+    panel = Panel(escape(look.summary), title=escape(look.codename), title_align="left")
+    console.print(panel)
     console.print(JSON.from_data(details))
 
 
@@ -232,7 +236,7 @@ def _print_hits(hits: list[GuardHit]) -> None:
     table.add_column("Column", justify="right")
     table.add_column("Words", justify="right")
     for hit in hits:
-        table.add_row(str(hit.path), str(hit.line), str(hit.column), str(hit.words))
+        table.add_row(escape(str(hit.path)), str(hit.line), str(hit.column), str(hit.words))
     errors.print(table)
 
 
@@ -283,5 +287,5 @@ def run() -> None:
     except Exception as error:
         if "--debug" in sys.argv:
             raise
-        errors.print(f"[bold red]error[/] {error}")
+        errors.print(f"[bold red]error[/] {escape(str(error))}")
         raise SystemExit(EXIT_PROBLEMS) from None
