@@ -1,0 +1,69 @@
+codename: canvas
+version: 1
+order: 24
+status: beta
+category: portrait
+summary: Painterly grade with deep blacks, desaturated cool midtones and a soft vignette.
+prompt_style: painterly portrait grade, deep rich blacks, desaturated cool midtones, subdued palette with
+  a faint teal-green cast, dramatic chiaroscuro falloff, soft vignette
+look:
+  tone:
+    key: low
+    black_point: 0.01
+    white_point: 0.93
+    contrast: 0.66
+    midtone_slope: 1.1
+    highlight_rolloff: soft
+  balance:
+    shadows:
+      hue: 190.0
+      strength: 0.05
+    midtones:
+      hue: 170.0
+      strength: 0.04
+    highlights:
+      hue: 60.0
+      strength: 0.03
+  color:
+    saturation: 0.7
+    bands:
+      orange:
+        sat: 0.9
+        lum: 1.0
+      green:
+        sat: 0.7
+        lum: 1.0
+      blue:
+        sat: 0.75
+        lum: 1.0
+  light:
+    intents:
+    - deepen_shadows
+    - low_key
+    - vignette_falloff
+    quality: soft
+  texture:
+    grain:
+      amount: 0.15
+      size: 0.3
+    vignette: 0.1
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - studio
+    - interior_natural
+    framing:
+    - closeup
+    - medium
+  bad_for:
+    scene_type:
+    - beach
+    - street_night
+transferable: partial

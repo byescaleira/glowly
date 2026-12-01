@@ -1,0 +1,80 @@
+codename: glacier
+version: 1
+order: 29
+status: beta
+category: travel
+summary: Cold, dark and cinematic, with steel blues and deep cool shadows.
+prompt_style: cold dark cinematic grade, dominant steel blues and teals, deep cool shadows, muted warm
+  tones, crisp clean contrast
+look:
+  tone:
+    key: low
+    black_point: 0.02
+    white_point: 0.94
+    contrast: 0.64
+    midtone_slope: 1.1
+    highlight_rolloff: soft
+  balance:
+    shadows:
+      hue: 215.0
+      strength: 0.1
+    midtones:
+      hue: 220.0
+      strength: 0.05
+    highlights:
+      hue: 200.0
+      strength: 0.04
+  color:
+    saturation: 0.8
+    bands:
+      orange:
+        sat: 0.8
+        lum: 1.0
+      yellow:
+        sat: 0.7
+        lum: 1.0
+      green:
+        sat: 0.7
+        lum: 1.0
+      aqua:
+        sat: 1.05
+        lum: 1.0
+      blue:
+        sat: 1.1
+        lum: 1.0
+  light:
+    intents:
+    - cool_ambient
+    - deepen_shadows
+    - blue_hour_cool
+    quality: soft
+  texture:
+    grain:
+      amount: 0.1
+      size: 0.25
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - mountain
+    - snow
+    - nature
+    - street_day
+    time_of_day:
+    - blue_hour
+    - morning
+    light_sources:
+    - overcast
+  bad_for:
+    scene_type:
+    - beach
+    - pool
+    time_of_day:
+    - golden_hour
+transferable: full

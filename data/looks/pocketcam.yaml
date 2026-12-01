@@ -1,0 +1,68 @@
+codename: pocketcam
+version: 1
+order: 19
+status: beta
+category: trend
+summary: 'Early-2000s compact camera: hot skin highlights, strong vignette, crushed shadows and noise.'
+prompt_style: early-2000s compact digital camera snapshot, built-in flash look, slightly blown highlights
+  on skin, strong vignette, crushed shadows, cool shadows with warm highlights, faint magenta tint, visible
+  digital noise
+look:
+  tone:
+    key: mid
+    black_point: 0.0
+    white_point: 0.99
+    contrast: 0.78
+    midtone_slope: 1.2
+    highlight_rolloff: hard
+  balance:
+    shadows:
+      hue: 220.0
+      strength: 0.06
+    midtones:
+      hue: 330.0
+      strength: 0.02
+    highlights:
+      hue: 40.0
+      strength: 0.04
+  color:
+    saturation: 1.0
+    bands:
+      blue:
+        sat: 1.1
+        lum: 1.0
+  light:
+    intents:
+    - flash_on_camera
+    - vignette_falloff
+    - deepen_shadows
+    quality: hard
+  texture:
+    grain:
+      amount: 0.3
+      size: 0.4
+    vignette: 0.35
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - event
+    - street_night
+    - interior_artificial
+    - restaurant
+    time_of_day:
+    - night
+  bad_for:
+    scene_type:
+    - nature
+    - mountain
+    time_of_day:
+    - morning
+    - golden_hour
+transferable: partial

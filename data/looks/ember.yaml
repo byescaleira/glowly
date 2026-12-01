@@ -1,0 +1,76 @@
+codename: ember
+version: 1
+order: 4
+status: core
+category: travel
+summary: Warm sunset backlight with gently lifted midtones, clean highlights and deep backlit shadows.
+prompt_style: warm sunset backlight with a soft golden rim, gently lifted midtones, clean bright highlights,
+  deep but detailed shadows in the backlit areas, warm amber sky
+look:
+  tone:
+    key: mid
+    black_point: 0.02
+    white_point: 0.97
+    contrast: 0.66
+    midtone_slope: 1.1
+    highlight_rolloff: soft
+  balance:
+    shadows:
+      hue: 30.0
+      strength: 0.04
+    midtones:
+      hue: 60.0
+      strength: 0.05
+    highlights:
+      hue: 65.0
+      strength: 0.12
+  color:
+    saturation: 1.0
+    bands:
+      orange:
+        sat: 1.15
+        lum: 1.05
+      yellow:
+        sat: 1.1
+        lum: 1.0
+      blue:
+        sat: 0.85
+        lum: 1.0
+  light:
+    intents:
+    - backlight_rim
+    - golden_hour_warmth
+    - warm_low_key
+    quality: soft
+  texture:
+    grain:
+      amount: 0.0
+      size: 0.0
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - beach
+    - mountain
+    - nature
+    - desert
+    - snow
+    setting:
+    - outdoor
+    time_of_day:
+    - golden_hour
+    - sunrise
+    - afternoon
+  bad_for:
+    setting:
+    - indoor
+    time_of_day:
+    - midday
+    - night
+transferable: full

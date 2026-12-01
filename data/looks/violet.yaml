@@ -1,0 +1,71 @@
+codename: violet
+version: 1
+order: 30
+status: beta
+category: lifestyle
+summary: Retro violet cast in shadows and highlights, soft contrast and natural skin.
+prompt_style: retro violet color grade, lavender and purple cast in the shadows and highlights, soft contrast,
+  natural skin tones, gentle vintage fade
+look:
+  tone:
+    key: mid
+    black_point: 0.05
+    white_point: 0.95
+    contrast: 0.5
+    midtone_slope: 0.95
+    highlight_rolloff: soft
+  balance:
+    shadows:
+      hue: 290.0
+      strength: 0.07
+    midtones:
+      hue: 300.0
+      strength: 0.03
+    highlights:
+      hue: 310.0
+      strength: 0.05
+  color:
+    saturation: 1.0
+    bands:
+      green:
+        sat: 0.8
+        lum: 1.0
+      blue:
+        sat: 1.05
+        lum: 1.0
+      purple:
+        sat: 1.25
+        lum: 1.0
+      magenta:
+        sat: 1.15
+        lum: 1.0
+  light:
+    intents:
+    - lift_shadows
+    - soft_highlight_rolloff
+    quality: soft
+  texture:
+    grain:
+      amount: 0.15
+      size: 0.3
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - interior_natural
+    - street_day
+    - event
+    framing:
+    - closeup
+    - medium
+  bad_for:
+    scene_type:
+    - nature
+    - mountain
+transferable: full

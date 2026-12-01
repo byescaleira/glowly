@@ -1,0 +1,72 @@
+codename: rosewater
+version: 1
+order: 20
+status: beta
+category: fashion
+summary: Dreamy rose tint with hazy highlights, pastels touched by neon and visible grain.
+prompt_style: dreamy rose-tinted film look, soft hazy glowing highlights, pastel palette with small neon
+  accents, gentle low contrast, visible 35mm film grain, intimate mood
+look:
+  tone:
+    key: mid
+    black_point: 0.05
+    white_point: 0.96
+    contrast: 0.44
+    midtone_slope: 0.95
+    highlight_rolloff: very_soft
+  balance:
+    shadows:
+      hue: 320.0
+      strength: 0.05
+    midtones:
+      hue: 345.0
+      strength: 0.04
+    highlights:
+      hue: 10.0
+      strength: 0.06
+  color:
+    saturation: 0.8
+    bands:
+      red:
+        sat: 1.05
+        lum: 1.0
+      green:
+        sat: 0.8
+        lum: 1.0
+      purple:
+        sat: 1.15
+        lum: 1.0
+      magenta:
+        sat: 1.2
+        lum: 1.0
+  light:
+    intents:
+    - highlight_haze
+    - lift_shadows
+    - soft_highlight_rolloff
+    quality: soft
+  texture:
+    grain:
+      amount: 0.35
+      size: 0.4
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - interior_natural
+    - interior_artificial
+    - event
+    framing:
+    - closeup
+    - medium
+  bad_for:
+    scene_type:
+    - mountain
+    - snow
+transferable: partial

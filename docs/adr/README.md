@@ -23,3 +23,5 @@ Título do arquivo em inglês, conteúdo em pt-BR, uma decisão por ADR, número
 | [0003](0003-use-the-plan-quota-through-the-antigravity-cli.md) | Gerar sempre pela cota do plano, com o Antigravity CLI oficial | Aceito |
 | [0004](0004-name-looks-by-codename-never-by-artist.md) | Looks com codinomes, nunca com nomes de artistas | Aceito |
 | [0005](0005-python-apache-and-cc-by.md) | Python com uv, Apache-2.0 no código e CC BY 4.0 nos dados | Proposto |
+| [0006](0006-pydantic-models-as-the-source-of-truth.md) | Modelos pydantic como fonte da verdade dos dados | Aceito |
+| [0007](0007-guard-artist-names-with-hashes.md) | Guardar nomes de artistas por hashes | Aceito |

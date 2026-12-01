@@ -1,0 +1,66 @@
+[project]
+name = "glowly"
+version = "0.1.0"
+description = "Relight, never retouch. An MCP server that regrades photos in a new light and hands back the same person."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "LICENSE-DATA", "NOTICE"]
+requires-python = ">=3.12"
+authors = [{ name = "byescaleira" }]
+keywords = ["mcp", "photo", "color-grading", "relighting", "nano-banana"]
+classifiers = [
+  "Development Status :: 2 - Pre-Alpha",
+  "Environment :: Console",
+  "Intended Audience :: End Users/Desktop",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Multimedia :: Graphics",
+]
+dependencies = [
+  "annotated-types>=0.8,<1",
+  "pydantic>=2.14,<3",
+  "pyyaml>=6.0.4,<7",
+  "rich>=15,<16",
+  "typer>=0.29,<1",
+]
+
+[project.urls]
+Homepage = "https://github.com/byescaleira/glowly"
+Repository = "https://github.com/byescaleira/glowly"
+Changelog = "https://github.com/byescaleira/glowly/blob/main/CHANGELOG.md"
+
+[project.scripts]
+glowly = "glowly.cli:run"
+
+[dependency-groups]
+dev = [
+  "pyright[nodejs]>=1.1.414",
+  "pytest>=9.2",
+  "ruff>=0.17",
+  "types-pyyaml>=6.0.12",
+]
+
+[build-system]
+requires = ["uv_build>=0.12,<0.13"]
+build-backend = "uv_build"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "PL"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PLR2004"]
+
+[tool.pyright]
+include = ["src", "tests"]
+typeCheckingMode = "strict"
+pythonVersion = "3.12"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

@@ -11,3 +11,13 @@ Todas as mudanças relevantes do Glowly. O formato segue o [Keep a Changelog](ht
 - ADRs 0001 a 0005: registro de decisões, transferência fiel, cota do plano pelo Antigravity CLI, codinomes, stack e licenças.
 - Pesquisas sobre as rotas da assinatura Google e sobre como o Nano Banana edita fotos.
 - README, licenças (Apache-2.0 no código, CC BY 4.0 nos dados) e NOTICE.
+- Pacote `glowly` 0.1.0 (Python 3.12+, `uv`), com o modelo tipado do look em pydantic e o JSON Schema público gerado dele em `data/schema/look.schema.json` ([ADR 0006](docs/adr/0006-pydantic-models-as-the-source-of-truth.md)).
+- Os 32 looks como dados abertos em `data/looks/` (12 `core`, 20 `beta`, com as variantes `poolside-faded` e `fjord`), `data/VERSION` 0.1.0 e as frases proibidas em `data/rules/`.
+- Guarda de nomes de artistas por hashes em `data/guards/names.sha256` ([ADR 0007](docs/adr/0007-guard-artist-names-with-hashes.md)).
+- CLI `glowly`: `looks`, `look`, `data validate`, `data docs`, `data schema`, `guard hash` e `guard scan`.
+- A validação recusa arquivo de dados acima de 64 KiB e caractere de controle nos textos dos looks, corta os valores nas mensagens e avisa quando falta o arquivo de hashes; a guarda de nomes atravessa quebras de linha.
+- `scripts/verify.sh --quick` e `--full`, e o guia do conjunto de avaliação em `docs/eval-set.md`.
+
+### Changed
+
+- `docs/looks.md` passa a ser gerado pelos dados e escrito em inglês.

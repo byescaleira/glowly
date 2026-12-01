@@ -1,0 +1,75 @@
+codename: sunlit
+version: 1
+order: 14
+status: beta
+category: portrait
+summary: Warm, saturated natural light with luminous rich skin and vivid sky and grass.
+prompt_style: warm natural daylight portrait, saturated vivid color, luminous rich skin tones, vivid blue
+  sky and green grass, simple bold backgrounds, medium contrast
+look:
+  tone:
+    key: mid
+    black_point: 0.02
+    white_point: 0.97
+    contrast: 0.6
+    midtone_slope: 1.05
+    highlight_rolloff: soft
+  balance:
+    shadows:
+      hue: 40.0
+      strength: 0.02
+    midtones:
+      hue: 60.0
+      strength: 0.04
+    highlights:
+      hue: 70.0
+      strength: 0.07
+  color:
+    saturation: 1.2
+    bands:
+      orange:
+        sat: 1.05
+        lum: 1.06
+      green:
+        sat: 1.2
+        lum: 1.0
+      aqua:
+        sat: 1.15
+        lum: 1.0
+      blue:
+        sat: 1.2
+        lum: 1.0
+  light:
+    intents:
+    - golden_hour_warmth
+    - hard_sun
+    quality: mixed
+  texture:
+    grain:
+      amount: 0.0
+      size: 0.0
+  confidence:
+    tone: 0.4
+    balance: 0.4
+    color: 0.4
+    light: 0.4
+    texture: 0.4
+provenance: estimated
+fit:
+  good_for:
+    scene_type:
+    - nature
+    - beach
+    - street_day
+    setting:
+    - outdoor
+    time_of_day:
+    - morning
+    - afternoon
+    - golden_hour
+  bad_for:
+    setting:
+    - indoor
+    time_of_day:
+    - night
+transferable: full
