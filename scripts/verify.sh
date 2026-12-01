@@ -8,7 +8,15 @@ usage() {
   exit 2
 }
 
+lab_images() {
+  if git ls-files lab | grep -iE '\.(jpe?g|png|heic|heif|tiff?|webp|gif|bmp)$' >/dev/null; then
+    echo "images are not allowed under lab/" >&2
+    return 1
+  fi
+}
+
 quick() {
+  echo "== lab"; lab_images
   echo "== format"; uv run ruff format --check src tests
   echo "== lint"; uv run ruff check src tests
   echo "== types"; uv run pyright
