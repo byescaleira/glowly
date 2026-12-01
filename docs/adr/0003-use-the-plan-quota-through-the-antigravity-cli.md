@@ -1,0 +1,30 @@
+# 0003. Gerar sempre pela cota do plano, com o Antigravity CLI oficial
+
+- **Estado:** Aceito
+- **Data:** 2026-12-01
+- **Mudança:** nenhuma (validada no `GLW-002`, experimento E9)
+
+## Contexto
+
+O Glowly quer usar a assinatura Google AI da pessoa, não a API paga ([pesquisa](../research/2026-12-01-google-plan-routes.md)). Em 2026-12-01: o app Gemini não tem API; o Gemini CLI deixou de atender contas pessoais em 2026-06-18; reaproveitar o OAuth do Gemini CLI ou do Antigravity em software de terceiros viola os termos e já desativou contas; o FAQ do Antigravity permite rodar o CLI oficial, sem modificação, em modo headless e chamá-lo como ferramenta de outro programa, e proíbe usá-lo como proxy de modelo. A ferramenta de imagem do Antigravity usa o Nano Banana 2, e a edição de uma foto de entrada não está documentada. A pesquisa recomendava pagar a Gemini API com o crédito mensal que a assinatura inclui; por decisão do usuário em 2026-12-01, a geração usa sempre a cota do plano.
+
+## Decisão
+
+- Gere sempre pelo `agy` oficial, sem modificação, em modo headless, como subprocesso numa pasta temporária: uma tarefa de edição por foto, nunca uma interface genérica de modelo.
+- Nunca leia, copie ou reaproveite a credencial do `agy`, do Gemini CLI ou do app Gemini; nunca automatize gemini.google.com; nunca ligue o uso de créditos pagos do Antigravity.
+- Conte as tarefas por janela e por dia com um teto local; ao primeiro sinal de cota esgotada, pare e use o modo `parametric`.
+- Mantenha os provedores `gemini-api` e `vertex` só para quem não tem plano, desligados e nunca escolhidos automaticamente.
+- Rode o experimento E9 antes de qualquer outro na fase 2. Se a rota não entregar uma edição alinhável, este ADR volta ao usuário antes de seguir.
+
+## Consequências
+
+- Nenhum custo além do plano; a pessoa entra com a conta dela no próprio `agy`, e o Glowly nunca vê a credencial.
+- O modelo é o que a ferramenta de imagem do Antigravity usa (hoje, segundo a documentação, o Nano Banana 2), sem escolha de modelo nem de parâmetros finos; a transferência fiel compensa, porque o detalhe vem do original.
+- O agente do Antigravity pode reescrever o prompt: a tarefa pede repasse literal e a checagem pega o que escapar.
+- A cota não tem número oficial; o teto local e o modo `parametric` evitam travar a pessoa.
+
+## Alternativas consideradas
+
+- **Gemini API paga com o crédito mensal da assinatura:** Pro garantido e controle total, mas exige conta de faturamento e não é a cota do plano; fica como provedor opcional.
+- **Automatizar o app Gemini:** contra os Termos do Google.
+- **Reaproveitar o OAuth do Gemini CLI ou do Antigravity:** proibido, com banimentos relatados em 2026.

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Glowly">
+  <defs>
+    <radialGradient id="halo" cx="50%" cy="50%" r="50%">
+      <stop offset="0.6" stop-color="#FF6A84" stop-opacity="0.38"/>
+      <stop offset="1" stop-color="#FF6A84" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="glow" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#CC134F"/>
+      <stop offset="1" stop-color="#FFB36B"/>
+    </linearGradient>
+    <clipPath id="left"><rect x="0" y="0" width="256" height="512"/></clipPath>
+    <clipPath id="right"><rect x="256" y="0" width="256" height="512"/></clipPath>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="#FAF7F2"/>
+  <circle cx="256" cy="256" r="212" fill="url(#halo)" clip-path="url(#right)"/>
+  <circle cx="256" cy="256" r="136" fill="#BDB7B0" clip-path="url(#left)"/>
+  <circle cx="256" cy="256" r="136" fill="url(#glow)" clip-path="url(#right)"/>
+  <line x1="256" y1="96" x2="256" y2="416" stroke="#1C1C1E" stroke-width="8" stroke-linecap="round"/>
+</svg>
