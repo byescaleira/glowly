@@ -13,7 +13,7 @@ O que o Glowly vai ganhar até a 1.0, por fase. Cada fase vira uma ou mais mudan
 | Fase | Entrega | Tecnologia | Tamanho | Mudança | Estado |
 | --- | --- | --- | --- | --- | --- |
 | 0 | Pesquisa e desenho: brief, constituição, ADRs, catálogo de looks com codinomes, pesquisas, README | — | S | nenhuma | pronta |
-| 1 | Fundação: pacote Python, esquemas JSON, `data/looks/` com os codinomes, `glowly data validate` e `docs`, esqueleto da CLI, `scripts/verify.sh`, guia do conjunto de avaliação | Python 3.12, uv, JSON Schema | M | `GLW-001` | em andamento |
+| 1 | Fundação: pacote Python, esquemas JSON, `data/looks/` com os codinomes, `glowly data validate` e `docs`, esqueleto da CLI, `scripts/verify.sh`, guia do conjunto de avaliação | Python 3.12, uv, JSON Schema | M | `GLW-001` | pronta |
 | 2 | Laboratório do modelo: pipeline mínimo (entrada → `agy` → alinhamento → métricas), `glowly lab`, experimento E9 primeiro, depois E2 a E5, E7 e E8, com um ADR por resultado | Antigravity CLI, OpenCV, MediaPipe | M | `GLW-002` | planejada |
 | 3 | Motor de cor e checagem: motor paramétrico, grade bilateral, LUT e ASC CDL, checagem por região, novas tentativas e fallback | numpy, OpenCV, MediaPipe | L | `GLW-003` | planejada |
 | 4 | Looks e referências: `LookSpec`, vocabulário, análise de referências e ficha do look, compatibilidade física, `auto`, calibração visual do núcleo | numpy, Oklab | L | `GLW-004` | planejada |

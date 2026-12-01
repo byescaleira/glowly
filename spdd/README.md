@@ -7,4 +7,4 @@ Análises, canvases e revisões do Glowly no método SPDD (open-spdd). O desenho
 
 | ID | Canvas | Estado | Branch | PR |
 | --- | --- | --- | --- | --- |
-| `GLW-001` | [Fundação: pacote, looks como dados, validação e CLI](prompt/GLW-001-202612011956-[Feat]-foundation-package-looks-data-cli.md) ([análise](analysis/GLW-001-202612011951-[Analysis]-foundation-package-looks-data-cli.md)) | em andamento (canvas aprovado em 2026-12-01) | `feature/foundation` | — |
+| `GLW-001` | [Fundação: pacote, looks como dados, validação e CLI](prompt/GLW-001-202612011956-[Feat]-foundation-package-looks-data-cli.md) ([análise](analysis/GLW-001-202612011951-[Analysis]-foundation-package-looks-data-cli.md)) | entregue em 2026-12-01 | `feature/foundation` | [#1](https://github.com/byescaleira/glowly/pull/1) |
