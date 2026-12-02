@@ -16,11 +16,12 @@ from glowly.pipeline.edit import (
     Services,
     edit_photo,
 )
-from glowly.pipeline.generate import Generator, StoredOutput
+from glowly.pipeline.generate import AgyGenerator, Generator, StoredOutput
 from glowly.prompts.compose import load_prompts
 from glowly.prompts.models import Degree
 from glowly.providers.base import ProviderStatus
 from glowly.vision.image import save_png
+from tests.fixtures.agy import make_fake_agy
 from tests.pipeline.fakes import FakeGenerator, FakeSegmenter, scene_detector
 from tests.vision.synthetic import (
     Scene,
@@ -175,3 +176,35 @@ def test_a_stored_output_is_used_once(tmp_path: Path) -> None:
     assert outcome.delivered is Mode.PARAMETRIC
     assert outcome.fallback_reason == "the attempt changed the framing"
     assert outcome.model_output is None
+
+
+def agy_services(tmp_path: Path, mode: str) -> Services:
+    prompts, _ = load_prompts(DATA)
+    assert prompts is not None
+    agy = make_fake_agy(tmp_path / "bin", mode)
+    generator = AgyGenerator(agy, prompts, umbrella(), tmp_path / "agy-work", 60)
+    return services(tmp_path, generator)
+
+
+def test_the_agy_generator_drifting_is_retried_then_falls_back(tmp_path: Path) -> None:
+    outcome = edit_photo(request(tmp_path, Mode.FAITHFUL), agy_services(tmp_path, "drift"))
+    assert len(outcome.attempts) == 3
+    assert [item.reframe for item in outcome.attempts] == [False, True, True]
+    assert outcome.delivered is Mode.PARAMETRIC
+    assert outcome.fallback_reason == "all 3 attempts changed the framing"
+    task = (tmp_path / "agy-work" / "attempt-2" / "task.txt").read_text(encoding="utf-8")
+    assert REFRAME in task
+
+
+def test_the_agy_generator_out_of_quota_falls_back_at_once(tmp_path: Path) -> None:
+    outcome = edit_photo(request(tmp_path, Mode.FAITHFUL), agy_services(tmp_path, "quota"))
+    assert len(outcome.attempts) == 1
+    assert outcome.delivered is Mode.PARAMETRIC
+    assert outcome.fallback_reason == "the image quota is exhausted"
+
+
+def test_the_agy_generator_ok_is_transferred(tmp_path: Path) -> None:
+    outcome = edit_photo(request(tmp_path, Mode.FAITHFUL), agy_services(tmp_path, "ok"))
+    assert len(outcome.attempts) == 1
+    assert outcome.delivered is Mode.FAITHFUL
+    assert outcome.model_output is not None

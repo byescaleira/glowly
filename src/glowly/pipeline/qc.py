@@ -35,11 +35,7 @@ AFFINE_SAMPLES = 16
 AFFINE_RANK = 4
 HALF = 0.5
 SKIN_ITERATIONS = 4
-MIN_KNEE = 0.5
-MIN_GRAIN_SIGMA = 0.3
 CORRECTION_ROWS = 512
-KNEE_LONG_SIDE = 512
-KNEE_START = 0.95
 
 
 class Failure(StrEnum):
@@ -398,6 +394,7 @@ class FinalContext:
     grain_sigma: float
     checkers: Checkers
     reference: ModelReference | None = None
+    skin_feather: float = 0.01
 
 
 @dataclass(frozen=True)
@@ -492,25 +489,25 @@ def _blown(view: Float, level: float) -> Mask:
 
 def _knee(view_original: Float, view_final: Float, rules: FinalThresholds) -> float | None:
     height, width = view_final.shape[:2]
-    size = coarse_size(width, height, KNEE_LONG_SIDE)
+    size = coarse_size(width, height, rules.knee_long_side)
     before = _blown(resize_to(view_original, size), rules.clipped_level)
     final = resize_to(view_final, size)
     if float((_blown(final, rules.clipped_level) & ~before).mean()) <= rules.max_new_clipped:
         return None
     lab = srgb_to_oklab(final)
-    bright = lab[..., 0] > MIN_KNEE
+    bright = lab[..., 0] > rules.knee_min
     candidates = lab[bright]
     total = before.size
     others = int(np.count_nonzero(_blown(final, rules.clipped_level) & ~before & ~bright))
     fresh_before = ~before[bright]
-    knee = KNEE_START
-    while knee > MIN_KNEE:
+    knee = rules.knee_start
+    while knee > rules.knee_min:
         view = linear_p3_to_srgb(oklab_to_linear_p3(shoulder(candidates, knee)))
         fresh = int(np.count_nonzero(_blown(view, rules.clipped_level) & fresh_before))
         if (fresh + others) / total <= rules.max_new_clipped:
             return knee
         knee -= rules.rolloff_step
-    return MIN_KNEE
+    return rules.knee_min
 
 
 def shoulder(lab: Float, knee: float) -> Float:
@@ -547,8 +544,9 @@ def check_final(original: Float, final: Float, context: FinalContext) -> tuple[F
     view_original = analysis_view(original, rules.analysis_long_side)
     view_final = analysis_view(final, rules.analysis_long_side)
     sigma = context.grain_sigma * view_original.shape[1] / width
-    soft_original = _soften(view_original, sigma if sigma >= MIN_GRAIN_SIGMA else 0.0)
-    soft_final = _soften(view_final, sigma if sigma >= MIN_GRAIN_SIGMA else 0.0)
+    sigma = sigma if sigma >= rules.min_grain_sigma else 0.0
+    soft_original = _soften(view_original, sigma)
+    soft_final = _soften(view_final, sigma)
     structure, faces, passed, skin = _structure(soft_original, soft_final, context)
     skipped = tuple(
         name
@@ -583,7 +581,8 @@ def check_final(original: Float, final: Float, context: FinalContext) -> tuple[F
         resized = cv2.resize(
             skin.astype(np.float32), (width, height), interpolation=cv2.INTER_LINEAR
         )
-        blurred = cv2.GaussianBlur(resized, (0, 0), max(1.0, 0.01 * max(width, height)))
+        feather = max(1.0, context.skin_feather * max(width, height))
+        blurred = cv2.GaussianBlur(resized, (0, 0), feather)
         full_skin = np.asarray(blurred, dtype=np.float32)
     if skin_shift or knee is not None:
         corrected = _correct(final, skin_shift, full_skin, knee)

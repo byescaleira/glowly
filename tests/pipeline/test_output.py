@@ -19,9 +19,10 @@ from glowly.models.look import Look
 from glowly.pipeline.edit import EditOutcome, EditRequest, Services, edit_photo
 from glowly.pipeline.metadata import AI_EDITED, Versions
 from glowly.pipeline.output import SIPS, OutputPlan, write_outcome
-from glowly.vision.image import save_png
+from glowly.vision.image import save_png, srgb_icc
 from tests.pipeline.fakes import FakeSegmenter, scene_detector
 from tests.vision.synthetic import Scene, portrait_scene
+from tests.vision.test_working import write_deep_tiff
 
 DATA = Path(__file__).resolve().parents[2] / "data"
 P3 = Path("/System/Library/ColorSync/Profiles/Display P3.icc")
@@ -191,7 +192,9 @@ def test_an_unwritable_folder_falls_back_to_the_default(tmp_path: Path) -> None:
     finally:
         locked.chmod(0o700)
     assert files.folder == tmp_path / "default" / "2026-12-02"
-    assert warnings == (f"could not write to {locked}; saved to the default folder",)
+    assert warnings == ("could not write to locked; saved to the default folder",)
+    report = files.report.read_text(encoding="utf-8")
+    assert str(tmp_path) not in report
 
 
 def test_a_failed_identity_check_writes_only_the_report(tmp_path: Path) -> None:
@@ -204,3 +207,13 @@ def test_a_failed_identity_check_writes_only_the_report(tmp_path: Path) -> None:
     payload = json.loads(files.report.read_text())
     assert payload["status"] == "structure_failed"
     assert sorted(path.name for path in files.folder.iterdir()) == [files.report.name]
+
+
+def test_a_sixteen_bit_tiff_with_orientation_six_comes_out_upright(tmp_path: Path) -> None:
+    deep = (scene().image * 65535.0 + 0.5).astype(np.uint16)
+    photo = write_deep_tiff(tmp_path / "foto.tif", deep, 6, srgb_icc())
+    files, _ = write_outcome(outcome(photo, tmp_path), plan(tmp_path / "out"))
+    assert files.image is not None
+    written = cv2.imread(str(files.image), cv2.IMREAD_UNCHANGED)
+    assert written is not None
+    assert written.shape[:2] == (480, 360)

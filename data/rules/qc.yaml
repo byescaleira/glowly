@@ -39,3 +39,7 @@ final:
   clipped_level: 0.996
   max_new_clipped: 0.01
   rolloff_step: 0.01
+  knee_start: 0.95
+  knee_min: 0.5
+  knee_long_side: 512
+  min_grain_sigma: 0.3

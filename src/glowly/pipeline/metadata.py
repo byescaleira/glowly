@@ -11,6 +11,7 @@ AI_EDITED = "http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrained
 ORIENTATION = 0x0112
 SOFTWARE = 0x0131
 AI_MODES = frozenset({Mode.FAITHFUL, Mode.LUT})
+QUOTES = {'"': "&quot;"}
 
 
 @dataclass(frozen=True)
@@ -27,7 +28,9 @@ def glowly_xmp(look: str, mode: Mode, intensity: float, versions: Versions) -> b
         "Version": versions.glowly,
         "DataVersion": versions.data,
     }
-    attributes = " ".join(f'glowly:{name}="{escape(value)}"' for name, value in fields.items())
+    attributes = " ".join(
+        f'glowly:{name}="{escape(value, QUOTES)}"' for name, value in fields.items()
+    )
     source = ""
     if mode in AI_MODES:
         source = f' Iptc4xmpExt:DigitalSourceType="{AI_EDITED}"'

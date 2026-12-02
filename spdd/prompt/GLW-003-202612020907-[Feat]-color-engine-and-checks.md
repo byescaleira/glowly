@@ -104,7 +104,7 @@ Definição de pronto:
 - **Given** o macOS com `/usr/bin/sips` e uma HEIC com o perfil Display P3, EXIF e XMP, gerada no próprio teste pelo `sips` **When** se grava a saída **Then** sai uma HEIC com o perfil, o EXIF e o XMP do Glowly. **Given** um sistema sem o `sips` **Then** sai JPEG q95, com `HEIC written as JPEG on this system` no relatório.
 - **Given** um TIFF de 16 bits **When** se grava a saída **Then** sai um TIFF com 16 bits por amostra, com o perfil embutido no macOS, e com `EXIF and XMP are not copied into 16-bit TIFF yet` no relatório.
 - **Given** um arquivo de saída que já existe com o mesmo nome **When** se grava **Then** o novo ganha `-2`, depois `-3`, e nenhum arquivo é sobrescrito. O SHA-256 do original é o mesmo antes e depois de toda edição.
-- **Given** `--output-dir` sem permissão de escrita **When** se grava **Then** a saída vai para a pasta padrão, com o aviso `could not write to <pasta>; saved to the default folder`.
+- **Given** `--output-dir` sem permissão de escrita **When** se grava **Then** a saída vai para a pasta padrão, com o aviso `could not write to <nome da pasta>; saved to the default folder`, sem o caminho absoluto, que não pode ir para o relatório.
 - **Given** um `report.json` **When** se lê **Then** ele traz:
   - as versões do Glowly e dos dados;
   - o look e a versão dele;
@@ -158,33 +158,19 @@ classDiagram
     float white_point
     float contrast
     float midtone_slope
-    HueShift shadows
-    HueShift midtones
-    HueShift highlights
+    RangeTint shadows
+    RangeTint midtones
+    RangeTint highlights
     float chroma
   }
-  class EngineRules {
-    ToneRules tone
-    BalanceRules balance
-    ColorRules color
-    TextureRules texture
-    TransferRules transfer
-    int lut_size
-  }
-  class QcRules {
-    ModelThresholds model
-    FinalThresholds final
-  }
-  class RetryRules {
-    int max_attempts
-    int repeat_on_error
-    Degree low_valid_degree
-    list~Mode~ fallback
+  class Rules {
+    EngineRules engine
+    QcRules qc
+    RetryRules retry
   }
   class Rendered {
     NDArray graded
     NDArray final
-    Lut3D lut
   }
   class BilateralGrid {
     int cells_x
@@ -227,13 +213,22 @@ classDiagram
     FaceMetrics faces
     list~RegionResult~ regions
     Mask valid
+    Mask guarded
     float valid_share
     list~Failure~ failures
-    bool global_failure
+  }
+  class FinalContext {
+    FinalThresholds rules
+    float skin_line_deg
+    float grain_sigma
+    Checkers checkers
+    ModelReference reference
+    float skin_feather
   }
   class FinalCheck {
     bool structure_ok
     dict~str,float~ structure
+    FaceMetrics faces
     float look_delta_e
     bool skin_corrected
     bool highlights_corrected
@@ -260,12 +255,18 @@ classDiagram
     int number
     ProviderStatus status
     ModelCheck check
+    Degree degree
     str correction
+    bool reframe
     int calls
+    Path image
+    str message
   }
   class Decision {
     DecisionKind kind
-    GenerationRequest next
+    Degree degree
+    list~Failure~ failures
+    bool reframe
     Mode mode
     int attempt
     str reason
@@ -276,21 +277,38 @@ classDiagram
     Mode mode
     float intensity
     int max_attempts
-    Path from_model
-    Path output_dir
+  }
+  class Services {
+    Rules rules
+    EditPrompt edit_prompt
+    Generator generator
+    FaceFinder detector
+    RegionSegmenter segmenter
+    Path workdir
   }
   class EditOutcome {
-    Mode requested
+    EditRequest request
+    Original original
     Mode delivered
     NDArray final
     list~AttemptRecord~ attempts
     FinalCheck final_check
     str fallback_reason
+    list~str~ warnings
     Lut3D lut
     Cdl cdl
     Path model_output
   }
+  class OutputPlan {
+    Path folder
+    Path default_folder
+    datetime now
+    Versions versions
+    str platform
+    Path sips
+  }
   class OutputFiles {
+    Path folder
     Path image
     Path report
     Path cube
@@ -300,24 +318,27 @@ classDiagram
   }
   Original --> Source
   Source ..> MatrixProfile
-  Rendered --> Lut3D
   ModelCheck "1" --> "*" RegionResult
   AttemptRecord --> ModelCheck
-  Decision --> GenerationRequest
   Generator ..> GenerationRequest
   Generator ..> GenerationResult
+  Services --> Rules
+  Services --> Generator
+  EditRequest --> EditOutcome
+  EditOutcome --> Original
   EditOutcome "1" --> "*" AttemptRecord
   EditOutcome --> FinalCheck
   EditOutcome --> Lut3D
   EditOutcome --> Cdl
-  EditRequest --> EditOutcome
+  OutputPlan ..> OutputFiles
 ```
 
-- **Mode:** `parametric`, `faithful` e `lut`. **ProfileKind:** `matrix` (perfil de matriz lido pelo ICC) e `converted` (passou pelo `ImageCms` para sRGB). **Region:** `face`, `hair`, `clothes` e `body`. **Failure:** `frame`, `low_valid`, `face`, `hair`, `clothes`, `body` e `objects`; só `frame` e `low_valid` são globais. **DecisionKind:** `retry`, `transfer` e `fallback`.
+- **Mode:** `parametric`, `faithful` e `lut`. **ProfileKind:** `matrix` (perfil de matriz lido pelo ICC) e `converted` (passou pelo `ImageCms` para sRGB). **Region:** `face`, `hair`, `clothes` e `body`. **Failure:** `frame`, `low_valid`, `face`, `hair`, `clothes`, `body` e `objects`; só `frame` e `low_valid` são globais. **DecisionKind:** `repeat` (repetir a mesma tentativa depois de um erro, sem contar), `retry`, `transfer` e `fallback`.
 - **Source** e **Original** são a foto lida para o motor: pixels em Display P3 linear, float32, altura × largura × 3, sem cortar valores fora de 0 a 1. O `load_image` da F2 continua igual, em sRGB de 8 bits, para o alinhamento e as métricas.
 - **EngineRules**, **QcRules** e **RetryRules** são os modelos de `data/rules/engine.yaml`, `qc.yaml` e `retry.yaml`, com `extra="forbid"` e `frozen`, como os looks.
 - **EditPrompt** ganha os campos opcionais `correction` (a L8, com `$failures`), `reframe`, `objects` e `regions` (frase por região). Um `edit.en.yaml` da `0.2.0` continua válido.
-- **ModelCheck** é o relatório 1 (P8), e **FinalCheck** é o relatório final (P11). **Rendered.lut** é a parte global do look paramétrico assada numa LUT, para o `.cube`.
+- **ModelCheck** é o relatório 1 (P8), e **FinalCheck** é o relatório final (P11). **FinalContext** junta os limiares, a linha de pele, o borrão do grão, os detectores (**Checkers**) e a referência do modelo (**ModelReference**: saída alinhada, máscara válida, escala grossa). A LUT do `parametric` não fica em **Rendered**: a orquestração a assa (`bake_global`) a partir do `global_grade`.
+- **EditRequest** não traz `--from-model` nem a pasta de saída: o `--from-model` vira o gerador `StoredOutput` nos **Services**, e a pasta vai no **OutputPlan** da gravação. **EditOutcome** traz o pedido e o original, para a gravação e o relatório.
 - O `Look`, o `LookSpec`, o `EditResult`, o `Alignment`, o `FaceMetrics` e os experimentos não mudam.
 
 ## Approach
@@ -404,7 +425,7 @@ classDiagram
      - a pele é o ângulo mediano no plano CbCr Rec. 709 dos pixels de pele: fora de 123° ± 10°, o matiz da pele gira até a borda mais próxima, com a máscara suavizada;
      - as altas luzes são os pixels com luma Rec. 709 ≥ 0,996 no resultado e não no original: acima de 1%, um ombro em L desce o joelho em passos de 0,01 até a fatia ficar ≤ 1%. A busca usa uma vista de até 512 px e só os pixels acima do joelho mínimo. Na geração, a definição prevista (algum canal ≥ 0,996) contava até 28% de cores saturadas fora do sRGB, que um ombro em L não resolve, e achatava as altas luzes de 12 looks; ela foi trocada com o ok do usuário.
 
-     Uma estrutura reprovada não grava imagem nenhuma. Os detectores ausentes só cabem no `parametric`, e a checagem lista o que pulou.
+     Uma estrutura reprovada no `faithful` tenta a `lut` da mesma tentativa e depois o `parametric`; só um `parametric` reprovado termina sem imagem gravada. Os limites do joelho (`knee_start`, `knee_min`, `knee_long_side`) e o borrão mínimo do grão (`min_grain_sigma`) estão em `qc.yaml`, e a suavização da máscara de pele usa `skin_feather` de `engine.yaml`. Os detectores ausentes só cabem no `parametric`, e a checagem lista o que pulou.
    - **Novas tentativas** (`pipeline/retry.py`, função pura das tentativas e de `retry.yaml`):
      - `quota_exhausted`, `safety_blocked` e `foreign_tool` param e caem para o `parametric`, com o motivo;
      - `error` repete a mesma tentativa uma vez, sem contar; um segundo erro conta como tentativa falha;
@@ -466,8 +487,9 @@ classDiagram
 - **Alterados:**
   - `pyproject.toml` (`0.3.0` e a exceção `PLC0415` para `vision/segmentation.py`), `src/glowly/__init__.py`, `data/VERSION`
   - `data/prompts/edit.en.yaml`, `src/glowly/prompts/models.py` e `compose.py` (L8 e frases de correção), `data/schema/edit-prompt.schema.json`
-  - `src/glowly/catalog/rules.py` (carregar as três regras), `schema.py` (três esquemas), `validate.py`
-  - `src/glowly/vision/metrics.py` (o mapa de SSIM de gradiente, além da média)
+  - `src/glowly/catalog/loader.py` (`load_model` genérico), `rules.py` (carregar as três regras), `schema.py` (três esquemas); a validação das regras entra no `glowly data validate` em `cli.py`
+  - `src/glowly/models/enums.py` (`Mode` e `Region`)
+  - `src/glowly/vision/metrics.py` (o mapa de SSIM de gradiente, `structure_map` e `correlation_map`), `oklab.py` (`map_rows`) e `working.py` (`from_encoded`)
   - `src/glowly/lab/setup.py` (o segmentador), `src/glowly/paths.py` (`output_dir`), `src/glowly/cli.py` (`edit`, `lab setup`, `lab preflight`)
   - `tests/vision/synthetic.py` (cena de retrato, formato do E9, degrau)
   - `docs/brief.md` (seções 5, 9.1, 9.2, 9.3, 10, 13.1 e 14), `docs/roadmap.md`, `docs/backlog.md`, `docs/lab.md`, `docs/adr/README.md`, `docs/adr/0002-…` (estado), `AGENTS.md`, `README.md` (tabela "How we work" e "Getting started"), `CHANGELOG.md`, `spdd/README.md`
@@ -506,15 +528,15 @@ classDiagram
 5. [P] **Sintéticos e dublês:** em `tests/vision/synthetic.py`, `portrait_scene(width, height, seed) -> Scene` (imagem e máscaras verdadeiras de rosto, pele, cabelo e roupa, com os landmarks), `e9_like(scene, grade, long_side=1200, seed) -> NDArray` (grade local conhecida em resolução cheia, redução, textura trocada), `step_edge(...)` e as variantes (deslocamento de 5%, roupa com +40°, disco de 2%, 50% reprovado). Em `tests/pipeline/fakes.py`, `FakeDetector`, `FakeSegmenter` e `FakeGenerator`, seguindo os protocolos. Depende de: 3. Cobre: o SSIM de gradiente fino entre 0,14 e 0,33.
 6. **Scopes:** `vision/scopes.py` com `Scopes` e `measure_scopes(lab, mask=None) -> Scopes`, com percentis de L, contraste, inclinação, balanço por faixa (média de a e b nos pesos de faixa) e croma mediano. Depende de: 3. Cobre: rampa uniforme, sombras tingidas.
 7. **Motor paramétrico e textura:**
-   - `look/render.py` com `render_look(original, look, intensity, rules, skin=None) -> Rendered`, que mede os scopes, aplica a curva tonal, o balanço, a saturação e as bandas, e a pele quando há máscara;
-   - `bake_lut(look, intensity, rules, scopes, size) -> Lut3D`;
+   - `look/render.py` com `render_look(linear_p3, look: Look, intensity, rules, skin=None) -> Rendered`, que mede os scopes, aplica a curva tonal, a cor e as bandas e depois o balanço (medido nos pixels quase neutros), e a pele quando há máscara; a semente do grão sai de `grain_seed(linear_p3, codename)`;
+   - `global_grade(lab, spec, intensity, rules, scopes) -> NDArray` (tom, cor, bandas e balanço, sem pele nem textura), que a orquestração usa para assar a LUT;
    - `look/texture.py` com `apply_texture(lab, texture, intensity, seed, rules) -> NDArray` e `grain_sigma(texture, long_side, rules) -> float`.
 
    Depende de: 2, 4, 6. Cobre: intensidade 0, intensidade 1 e 0,7 no `umbrella`, croma da banda verde, limite de deslocamento, determinismo.
 8. [P] **Grade bilateral:** `vision/bilateral_grid.py` com `BilateralGrid`, `fit_grid(source_lab, target_lab, mask, rules) -> BilateralGrid` (levanta `IllConditioned` sem posto cheio) e `apply_grid(grid, guide_lab, rows=512) -> NDArray`. Depende de: 3. Cobre: grade verdadeira recuperada, degrau sem halo, posto deficiente.
 9. [P] **LUT e CDL:**
-   - `vision/lut.py` com `Lut3D`, `fit_lut(source, target, mask, size) -> Lut3D`, `apply_lut(lut, encoded) -> NDArray`, `write_cube(lut, path, title)` e `read_cube(path) -> Lut3D`;
-   - `vision/cdl.py` com `Cdl`, `fit_cdl(source, target, mask) -> Cdl`, `apply_cdl(cdl, encoded) -> NDArray` e `write_cdl(cdl, path, identifier)`.
+   - `vision/lut.py` com `Lut3D`, `fit_lut(source, target, mask, rules: LutRules) -> Lut3D`, `apply_lut(lut, encoded) -> NDArray`, `write_cube(lut, path, title)` e `read_cube(path) -> Lut3D`;
+   - `vision/cdl.py` com `Cdl`, `fit_cdl(source, target, mask, rules: LutRules) -> Cdl`, `apply_cdl(cdl, encoded) -> NDArray` e `write_cdl(cdl, path, identifier)`.
 
    Depende de: 3. Cobre: CDL conhecido, `.cube` com 35.937 linhas e o vermelho mais rápido, XML do `.cdl`.
 10. [P] **Segmentação e setup:**
@@ -529,22 +551,22 @@ classDiagram
 
     Depende de: 2, 5, 10. Cobre: deslocamento de 5%, 50% reprovado, roupa +40°, disco de 2%, rosto deslocado 5% e 1%, saída no formato do E9 aceita.
 12. **Transferência (P10):** `pipeline/transfer.py` com `transfer_faithful(original, aligned_model, check, intensity, rules) -> NDArray` (grade, guardas e ampliação; `IllConditioned` vira `lut`) e `transfer_lut(original, aligned_model, check, rules) -> tuple[NDArray, Lut3D, Cdl]`. Depende de: 8, 9, 11. Cobre: os três números do `faithful`, intensidade 0 e 1,0, roupa guardada, disco, posto deficiente, `lut` com o CDL conhecido.
-13. **Checagem final e correções (P11):** em `pipeline/qc.py`, `FinalCheck` e `check_final(original, final, rules, grain_sigma, detector, segmenter, model_small=None, valid=None) -> tuple[FinalCheck, NDArray]`, que mede e corrige a pele e as altas luzes e devolve a imagem corrigida. Depende de: 7, 11. Cobre: os 32 looks, grão com e sem bloco deslocado, pele em 140° e 125°, 3% estourados, aviso de ΔE 6.
+13. **Checagem final e correções (P11):** `vision/metrics.py` ganha `correlation_map(a, b, floor)`. Em `pipeline/qc.py`, `FinalCheck`, `Checkers`, `ModelReference`, `FinalContext` e `check_final(original, final, context: FinalContext) -> tuple[FinalCheck, NDArray]`, que mede e corrige a pele e as altas luzes e devolve a imagem corrigida. Depende de: 7, 11. Cobre: os 32 looks, grão com e sem bloco deslocado, pele em 140° e 125°, 3% estourados, aviso de ΔE 6.
 14. **Novas tentativas, L8 e geradores:**
-    - `pipeline/retry.py` com `AttemptRecord`, `Decision` e `decide(attempts, max_attempts, rules) -> Decision`;
-    - `prompts/compose.py` com `compose_prompt(..., correction=None, reframe=False)`: a frase de reenquadramento vai logo depois da L6, e a L8 por último, com as regiões na ordem `face`, `hair`, `clothes`, `body`, `objects`;
+    - `pipeline/retry.py` com `AttemptRecord`, `Decision`, `DecisionKind` (com `repeat` para o erro repetido sem contar) e `decide(attempts, max_attempts, rules, requested) -> Decision`;
+    - `PromptOptions` ganha `correction` e `reframe`, e `compose_prompt(prompts, look, options)` os usa; `correction_text(edit, regions, objects)` monta a L8: a frase de reenquadramento vai logo depois da L6, e a L8 por último, com as regiões na ordem `face`, `hair`, `clothes`, `body`, `objects`;
     - `pipeline/generate.py` com o protocolo `Generator`, `GenerationRequest`, `GenerationResult`, `AgyGenerator(agy, prompts, look, workdir, timeout)` e `StoredOutput(path)`.
 
     Depende de: 2, 11. Cobre: frame e depois ok, sempre frame, 50% nas 3, L8 da roupa, cota, segurança e ferramenta estranha, erro repetido, cópia sempre do original, `AgyGenerator` com o `agy` falso.
-15. **Orquestração:** `pipeline/edit.py` com `EditRequest`, `Services` (gerador, detector, segmentador, regras, prompts, relógio) e `edit_photo(request, services) -> EditOutcome`:
+15. **Orquestração:** `pipeline/edit.py` com `EditRequest` (foto, look, modo, intensidade, tentativas), `Services` (regras, prompt de edição, gerador, detector, segmentador, pasta de trabalho), `bake_global(original, look, intensity, rules) -> tuple[Lut3D, Cdl]` e `edit_photo(request, services) -> EditOutcome`:
     - o `parametric` vai do render à P11;
     - `faithful` e `lut` exigem o detector e o segmentador, rodam o laço do `decide`, a P8, a P10 e a P11, e seguem a cadeia de fallback;
-    - uma `lut` reprovada na estrutura cai para o `parametric`, e um `parametric` reprovado termina em `structure_failed`.
+    - um `faithful` reprovado na estrutura cai para a `lut` da mesma tentativa, uma `lut` reprovada cai para o `parametric`, e um `parametric` reprovado termina em `structure_failed`; a cadeia entrou na geração por `spdd-prompt-update`, com o ok do usuário em 2026-12-02.
 
     Depende de: 7, 12, 13, 14. Cobre: fallback com motivo, `--from-model` com uma tentativa só, estrutura reprovada.
 16. **Metadados e gravação (P12):**
-    - `pipeline/metadata.py` com `glowly_xmp(look, mode, intensity, versions) -> bytes` (com o `DigitalSourceType` nos modos com IA) e `upright_exif(exif) -> bytes`;
-    - `pipeline/output.py` com `write_outcome(outcome, original, output_dir, now, platform) -> OutputFiles`: nomes, colisão, pasta padrão, JPEG, TIFF de 8 e 16 bits, HEIC pelo `/usr/bin/sips` (60 s) ou JPEG, os arquivos ao lado e o antes e depois;
+    - `pipeline/metadata.py` com `glowly_xmp(look, mode, intensity, versions) -> bytes` (look, modo, intensidade e versões; o `DigitalSourceType` nos modos com IA), `software(look, mode, intensity, versions) -> str` e `upright_exif(exif, tool) -> bytes`, que põe a orientação em 1 e a tag EXIF `Software` com o look, o modo e as versões, porque o `sips` descarta do XMP os namespaces que não conhece ([ADR 0011](../../docs/adr/0011-write-the-output-like-the-original-and-mark-ai-edits.md)); a tag entrou por `spdd-prompt-update`, com o ok do usuário em 2026-12-02;
+    - `pipeline/output.py` com `OutputPlan` e `write_outcome(outcome, plan) -> tuple[OutputFiles, tuple[str, ...]]`: nomes, colisão, pasta padrão, JPEG, TIFF de 8 e 16 bits, HEIC pelo `/usr/bin/sips` (60 s) ou JPEG, os arquivos ao lado e o antes e depois;
     - `pipeline/report.py` com `build_report(...) -> dict` sem caminhos absolutos.
 
     Depende de: 4, 15. Cobre: JPEG P3 com EXIF, XMP do `faithful`, HEIC no macOS e sem `sips`, TIFF de 16 bits, colisão, pasta sem escrita, relatório sem caminho, original intacto.

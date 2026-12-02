@@ -151,6 +151,10 @@ class FinalThresholds(Frozen):
     clipped_level: Unit
     max_new_clipped: Share
     rolloff_step: Share
+    knee_start: Share
+    knee_min: Share
+    knee_long_side: Annotated[int, Field(ge=64, le=4096)]
+    min_grain_sigma: Annotated[float, Field(ge=0.0, le=4.0)]
 
 
 class QcRules(Frozen):

@@ -43,6 +43,24 @@
           "title": "Face Nme",
           "type": "number"
         },
+        "knee_long_side": {
+          "maximum": 4096,
+          "minimum": 64,
+          "title": "Knee Long Side",
+          "type": "integer"
+        },
+        "knee_min": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Knee Min",
+          "type": "number"
+        },
+        "knee_start": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Knee Start",
+          "type": "number"
+        },
         "look_delta_e": {
           "exclusiveMinimum": 0.0,
           "title": "Look Delta E",
@@ -52,6 +70,12 @@
           "exclusiveMinimum": 0.0,
           "maximum": 1.0,
           "title": "Max New Clipped",
+          "type": "number"
+        },
+        "min_grain_sigma": {
+          "maximum": 4.0,
+          "minimum": 0.0,
+          "title": "Min Grain Sigma",
           "type": "number"
         },
         "region_blob_share": {
@@ -92,7 +116,11 @@
         "skin_tolerance_deg",
         "clipped_level",
         "max_new_clipped",
-        "rolloff_step"
+        "rolloff_step",
+        "knee_start",
+        "knee_min",
+        "knee_long_side",
+        "min_grain_sigma"
       ],
       "title": "FinalThresholds",
       "type": "object"

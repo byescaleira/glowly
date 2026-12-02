@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -6,6 +7,7 @@ from typer.testing import CliRunner, Result
 
 from glowly import cli
 from glowly.cli import app
+from glowly.pipeline.edit import EditOutcome, EditRequest, Services
 from glowly.vision.image import save_png
 from tests.pipeline.fakes import FakeDetector, FakeSegmenter, scene_detector
 from tests.vision.synthetic import e9_like, local_grade, portrait_scene, shifted
@@ -105,3 +107,22 @@ def test_setup_lists_both_models(tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     assert "segmenter model: https://huggingface.co/" in result.output
     assert "(16,371,837 bytes)" in result.output
     assert "cancelled" in result.output
+
+
+def test_a_failed_identity_check_writes_nothing_but_the_report(
+    folders: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = cli.edit_photo
+
+    def broken(request: EditRequest, services: Services) -> EditOutcome:
+        return replace(real(request, services), final=None, delivered=None)
+
+    monkeypatch.setattr(cli, "edit_photo", broken)
+    result = invoke("edit", str(folders), "--look", "umbrella")
+    assert result.exit_code == 1
+    message = (
+        "the edit failed the identity check; nothing was written and the original is untouched"
+    )
+    assert message in " ".join(result.output.split())
+    day = next((tmp_path / "out").iterdir())
+    assert [path.name for path in day.iterdir()] == ["foto-glowly-umbrella.report.json"]

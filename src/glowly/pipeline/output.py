@@ -201,7 +201,7 @@ def _folder(plan: OutputPlan) -> tuple[Path, list[str]]:
         return folder, []
     fallback = plan.default_folder / day
     fallback.mkdir(parents=True, exist_ok=True)
-    return fallback, [f"could not write to {plan.folder}; saved to the default folder"]
+    return fallback, [f"could not write to {plan.folder.name}; saved to the default folder"]
 
 
 def write_outcome(outcome: EditOutcome, plan: OutputPlan) -> tuple[OutputFiles, tuple[str, ...]]:

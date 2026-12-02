@@ -148,7 +148,11 @@ def _parametric(
     long_side = max(original.linear_p3.shape[:2])
     sigma = grain_sigma(request.look.look.texture, long_side, rules.engine.texture)
     context = FinalContext(
-        rules.qc.final, rules.engine.color.skin_line_deg, sigma, _checkers(services)
+        rules.qc.final,
+        rules.engine.color.skin_line_deg,
+        sigma,
+        _checkers(services),
+        skin_feather=rules.engine.color.skin_feather,
     )
     check, corrected = check_final(original.linear_p3, rendered.final, context)
     return (corrected if check.structure_ok else None), check
@@ -230,12 +234,43 @@ def _model_context(services: Services, aligned: Float, valid: Mask) -> FinalCont
         aligned, valid, rules.qc.model.coarse_long_side, rules.qc.model.coarse_blur
     )
     return FinalContext(
-        rules.qc.final, rules.engine.color.skin_line_deg, 0.0, _checkers(services), reference
+        rules.qc.final,
+        rules.engine.color.skin_line_deg,
+        0.0,
+        _checkers(services),
+        reference,
+        rules.engine.color.skin_feather,
     )
 
 
 def _empty(original: Original, request: EditRequest, services: Services) -> tuple[Lut3D, Cdl]:
     return bake_global(original, request.look, request.intensity, services.rules)
+
+
+def _deliver_parametric(
+    original: Original,
+    request: EditRequest,
+    services: Services,
+    generated: _Generated,
+    warnings: list[str],
+) -> EditOutcome:
+    decision = generated.decision
+    fallback = decision.reason if decision.kind is DecisionKind.FALLBACK else None
+    final, check = _parametric(original, request, services)
+    lut, cdl = _empty(original, request, services)
+    return EditOutcome(
+        request,
+        original,
+        Mode.PARAMETRIC if final is not None else None,
+        final,
+        generated.attempts,
+        check,
+        fallback,
+        tuple(warnings) + check.warnings,
+        lut,
+        cdl,
+        None,
+    )
 
 
 def edit_photo(request: EditRequest, services: Services) -> EditOutcome:
@@ -272,22 +307,7 @@ def edit_photo(request: EditRequest, services: Services) -> EditOutcome:
     chosen = next((item for item in generated.attempts if item.number == decision.attempt), None)
     for mode in chain:
         if mode is Mode.PARAMETRIC or chosen is None or chosen.check is None:
-            final, check = _parametric(original, request, services)
-            lut, cdl = _empty(original, request, services)
-            delivered = Mode.PARAMETRIC if final is not None else None
-            return EditOutcome(
-                request,
-                original,
-                delivered,
-                final,
-                generated.attempts,
-                check,
-                fallback,
-                tuple(warnings) + check.warnings,
-                lut,
-                cdl,
-                None,
-            )
+            break
         aligned = generated.aligned[chosen.number]
         valid = chosen.check.valid
         if mode is Mode.FAITHFUL:
@@ -322,4 +342,4 @@ def edit_photo(request: EditRequest, services: Services) -> EditOutcome:
                 chosen.image,
             )
         warnings.append(f"{mode.value} failed the identity check")
-    raise EditError("no mode left to deliver")
+    return _deliver_parametric(original, request, services, generated, warnings)

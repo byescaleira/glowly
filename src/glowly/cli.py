@@ -101,7 +101,7 @@ from glowly.providers.antigravity_cli import (
 from glowly.vision.faces import FaceDetector
 from glowly.vision.image import Float, ImageError, image_size, load_image
 from glowly.vision.metrics import measure
-from glowly.vision.segmentation import Segmenter
+from glowly.vision.segmentation import SegmentationError, Segmenter
 
 HASHES_FILE = Path("guards") / "names.sha256"
 HASHES_LABEL = "data/guards/names.sha256"
@@ -826,12 +826,16 @@ def edit(
         raise typer.Exit(code=EXIT_PROBLEMS)
     prompts, _ = load_prompts(data_dir)
     cache = cache_dir()
-    detector = FaceDetector(face_model_path(cache)) if face_model_ready(cache) else None
-    segmenter = Segmenter(segmenter_model_path(cache)) if segmenter_model_ready(cache) else None
+    detector: FaceDetector | None = None
+    segmenter: Segmenter | None = None
     generator = StoredOutput(from_model) if from_model is not None else None
     attempts = 1 if from_model is not None else rules.retry.max_attempts
     versions = OutputVersions(__version__, catalog.data_version)
     try:
+        if face_model_ready(cache):
+            detector = FaceDetector(face_model_path(cache))
+        if segmenter_model_ready(cache):
+            segmenter = Segmenter(segmenter_model_path(cache))
         with tempfile.TemporaryDirectory(prefix="glowly-edit-") as work:
             services = Services(
                 rules,
@@ -845,7 +849,7 @@ def edit(
             outcome = edit_photo(request, services)
             plan = OutputPlan(output or output_dir(), output_dir(), datetime.now(), versions)
             files, warnings = write_outcome(outcome, plan)
-    except (EditError, ImageError) as error:
+    except (EditError, ImageError, SegmentationError, OSError) as error:
         _fail(str(error), EXIT_PROBLEMS)
     finally:
         if detector is not None:
