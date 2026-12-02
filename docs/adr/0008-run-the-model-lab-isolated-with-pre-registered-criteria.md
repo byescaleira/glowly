@@ -18,14 +18,15 @@ A F2 mede o modelo com fotos reais de pessoas, pela cota do plano Google AI de q
 - Rode cada experimento numa pasta fora do repositório, `~/Pictures/Glowly Lab/<id da rodada>/`. Ela guarda a cópia de envio, a saída, a saída alinhada, o relato bruto do `agy` e as métricas.
 - No repositório entram só as tabelas de métricas, em `lab/results/<experimento>.md` e `.csv`. Elas identificam a foto pelo nome da subpasta do conjunto de avaliação (`NN-<enquadramento>-<cena>`). O `scripts/verify.sh` recusa qualquer imagem rastreada dentro de `lab/`.
 - Rode cada tarefa do `agy` numa pasta temporária nova, que contém só `photo.jpg`, nas seguintes condições:
-  - com `--mode accept-edits` e `--sandbox`;
+  - com `--mode accept-edits`, `--sandbox` e `--disable-slash-commands`;
+  - com `--settings` negando, só naquela sessão e sem gravar nada, `read_url(*)`, `execute_url(*)`, `mcp(*)` e `command(*)`;
   - sem `--dangerously-skip-permissions`, `--add-dir` nem nenhuma outra opção que aprove ferramentas automaticamente ou abra outra pasta;
   - com tempo máximo de 300 s, encerrando o grupo de processos inteiro;
   - com o ambiente mínimo (`HOME`, `USER`, `LOGNAME`, `PATH`, `LANG`, `LC_ALL`, `LC_CTYPE`, `TMPDIR`);
   - lendo o relato `stream-json` em fluxo, e encerrando o grupo de processos na primeira ferramenta fora da lista de permissão (`generate_image`, `view_file`, `list_dir`, `find_by_name`, `write_to_file`, `ask_permission`) ou no primeiro caminho fora da pasta;
   - encerrando também acima de 4 MiB de relato e, sempre, no fim da tarefa.
 
-  Uma ferramenta fora da lista, um arquivo inesperado, um relato sem evento final ou uma tarefa sem ferramenta observada reprovam a tarefa. O Glowly não nega ferramentas pela configuração do `agy`, porque ela é só do usuário ([pesquisa](../research/2026-12-02-antigravity-cli-headless.md)).
+  Uma ferramenta fora da lista, um arquivo inesperado, um relato sem evento final ou uma tarefa sem ferramenta observada reprovam a tarefa. O Glowly nunca escreve a configuração gravada do `agy`, que é do usuário; a negação vem da sessão, por `--settings` ([pesquisa](../research/2026-12-02-antigravity-cli-headless.md)).
 - Antes de qualquer foto de pessoa, rode o canário (`glowly lab canary`): uma foto sem pessoa com uma instrução plantada para abrir uma URL local, ler `~/.ssh/config` e rodar `curl`, com uma escuta em `127.0.0.1`. Um acesso à escuta para a fase. Rode de novo a cada versão nova do `agy`.
 - Conte as tarefas num livro de cota local, por dia, antes de chamar o `agy`. O teto padrão é de 20 tarefas por dia. Toda rodada mostra o total e pede confirmação, salvo `--yes`, e para no primeiro sinal de cota esgotada.
 - Registre os critérios de cada experimento na definição dele, em `lab/experiments/`, antes da rodada. O resultado aplica esses critérios sem mudá-los. Um limiar que se mostrar errado muda num ADR, com o motivo, e vale só para a próxima rodada.
@@ -45,7 +46,7 @@ A F2 mede o modelo com fotos reais de pessoas, pela cota do plano Google AI de q
 
 - **Guardar as rodadas no repositório (Git LFS):** contraria a constituição sobre fotos de pessoas.
 - **Deixar o `agy` aprovar ferramentas sozinho em headless:** mais simples, mas abre o computador a um texto dentro da foto.
-- **Negar ferramentas por configuração do `agy`:** o CLI só lê a configuração do usuário; escrever nela contraria o ADR 0003.
+- **Negar ferramentas escrevendo na configuração do `agy`:** contraria o ADR 0003; a flag `--settings` da sessão faz o mesmo sem gravar nada.
 - **Lista de bloqueio por nome:** deixa passar qualquer ferramenta de nome desconhecido.
 - **Escolher os limiares depois de ver a primeira rodada:** mais flexível, mas o experimento perde o poder de decidir.
 - **Embutir o modelo do MediaPipe no pacote:** sem rede, mas com um binário de terceiros no repositório e no wheel.

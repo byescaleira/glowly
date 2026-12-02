@@ -56,6 +56,11 @@ def test_ok_runs_isolated_with_the_safe_flags(
     for flag in ("--output-format", "stream-json", "--mode", "accept-edits", "--sandbox"):
         assert flag in argv
     assert "--print-timeout" in argv
+    assert "--disable-slash-commands" in argv
+    settings = json.loads(argv[argv.index("--settings") + 1])
+    assert settings == {
+        "permissions": {"deny": ["read_url(*)", "execute_url(*)", "mcp(*)", "command(*)"]}
+    }
     for forbidden in ("--dangerously-skip-permissions", "--add-dir", "--model"):
         assert forbidden not in argv
     assert state["files"] == ["photo.jpg"]

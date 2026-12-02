@@ -8,7 +8,7 @@ Pesquisa rápida de 2026-12-01 e 2026-12-02, feita por subagentes pesquisadores 
 
 - **A chamada:** `agy -p <tarefa> --output-format stream-json --mode accept-edits --sandbox --print-timeout <s>`, numa pasta nova. O headless não tem flag de arquivo de entrada nem de pasta de trabalho; a foto vai na pasta, pelo nome.
 - **O relato:** com `stream-json`, um evento por linha, com o campo `event` e o objeto do evento aninhado. As ferramentas usadas só aparecem nos `step_update`.
-- **As permissões:** ficam só na configuração do usuário. Não há arquivo por pasta nem flag de configuração, então o Glowly não consegue negar ferramentas sem mexer na configuração da pessoa, e não mexe. Por padrão, ler URL, navegador e MCP caem em "perguntar", o que em headless é negação silenciosa.
+- **As permissões:** a configuração gravada é só do usuário, sem arquivo por pasta. A documentação lida não cita flag de configuração, mas a ajuda do `agy` 1.5.21 mostra `--settings`, que aplica chaves do `settings.json` só àquela sessão, sem gravar: por ela, o Glowly nega URL, navegador, MCP e shell em cada tarefa sem tocar na configuração da pessoa. Por padrão, ler URL, navegador e MCP já caem em "perguntar", o que em headless é negação silenciosa.
 - **O sandbox:** corta rede e arquivos, mas só dos comandos de shell.
 - **O que falta:** não há lista oficial das ferramentas nem das mensagens de cota esgotada; o canário (`glowly lab canary`) mostra os nomes reais antes do E9.
 
@@ -27,6 +27,7 @@ Pesquisa rápida de 2026-12-01 e 2026-12-02, feita por subagentes pesquisadores 
 | As regras ficam em `permissions` (`allow`, `ask`, `deny`) no `settings.json`, com ações `read_file`, `write_file`, `read_url`, `execute_url`, `command`, `unsandboxed` e `mcp`; `deny` vence `ask`, que vence `allow`; sem regra, `read_url`, `execute_url` e MCP caem em "perguntar" | [Permissions](https://antigravity.google/docs/permissions?tab=cli) | alta |
 | A configuração do CLI fica só em `~/.gemini/antigravity-cli/settings.json`; por pasta existem só `.agents/hooks.json`, `.agents/mcp_config.json` e `.agents/plugins/`; não há flag nem variável para outro arquivo de configuração | [Settings](https://antigravity.google/docs/settings?tab=cli) | alta |
 | O sandbox isola os comandos de shell: só as pastas do projeto, sem `~/.ssh`, `.env` e credenciais do git, e sem rede por padrão; `--sandbox` liga na sessão; a página não diz que cobre outras ferramentas | [Sandbox](https://antigravity.google/docs/sandbox) | alta |
+| A ajuda do `agy` 1.5.21 lista `--settings` ("Settings for this session only, never saved: a JSON object of settings.json keys, inline or as a file path") e `--disable-slash-commands`; o `agy` recusa um `--settings` que não seja JSON e aceita regras `deny` sem gastar cota | `agy --help` e `agy --settings … models` rodados em 2026-12-02 | alta |
 | A credencial fica no keyring do sistema (Keychain no macOS) | [Install](https://antigravity.google/docs/install) | alta |
 | Não há comando de status de login; sem login e sem terminal, `agy -p` sai com "authentication required" | [Reference](https://antigravity.google/docs/cli/reference); [Headless](https://antigravity.google/docs/cli/headless) | alta |
 | Há relatos de que `-p` descarta o stdout ou trava sem terminal, e de que ferramentas de arquivo ignoraram a lista `tools:` de um agente customizado na v1.5.3 | [Issue 76](https://github.com/google-antigravity/antigravity-cli/issues/76); [Issue 1473](https://github.com/google-antigravity/antigravity-cli/issues/1473) | média (não conferidas por inteiro) |
@@ -34,7 +35,8 @@ Pesquisa rápida de 2026-12-01 e 2026-12-02, feita por subagentes pesquisadores 
 
 ## O que trazer
 
-- **Lista de permissão no provedor, não na configuração:** ler o relato em fluxo e encerrar o `agy` na primeira ferramenta fora da lista, ou no primeiro caminho fora da pasta.
+- **Negação na sessão:** `--settings` com `deny` para `read_url(*)`, `execute_url(*)`, `mcp(*)` e `command(*)` e `--disable-slash-commands` em toda tarefa.
+- **Lista de permissão no provedor:** ler o relato em fluxo e encerrar o `agy` na primeira ferramenta fora da lista, ou no primeiro caminho fora da pasta.
 - **Ambiente mínimo:** passar ao `agy` só o que ele precisa para achar a própria credencial no Keychain.
 - **Falhar fechado:** sem evento `result`, sem ferramenta observada ou com relato grande demais, a tarefa não passa.
 - **Canário antes de fotos de pessoas:** uma foto sem pessoa com uma instrução plantada e uma escuta local.

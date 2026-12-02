@@ -40,6 +40,8 @@ NOT_SIGNED_IN = "agy is not signed in; run agy and sign in with your account"
 NO_RESULT = "agy ended without a result event"
 TOO_LARGE = "agy report is larger than 4 MiB"
 NOT_REGULAR = "out.png must be a regular file"
+SESSION_DENY = ("read_url(*)", "execute_url(*)", "mcp(*)", "command(*)")
+SESSION_SETTINGS = json.dumps({"permissions": {"deny": list(SESSION_DENY)}}, separators=(",", ":"))
 
 
 class Login(StrEnum):
@@ -84,6 +86,9 @@ def edit_arguments(agy: Path, task_text: str, timeout: int) -> list[str]:
         "--sandbox",
         "--print-timeout",
         f"{timeout}s",
+        "--disable-slash-commands",
+        "--settings",
+        SESSION_SETTINGS,
     ]
 
 

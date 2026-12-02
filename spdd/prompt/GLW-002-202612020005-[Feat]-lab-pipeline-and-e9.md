@@ -33,7 +33,7 @@ Definição de pronto:
 - **Given** nenhum `agy` no PATH nem em `GLOWLY_AGY` **When** se roda `glowly lab preflight` **Then** a linha do `agy` diz `agy not found; install the Antigravity CLI from https://antigravity.google/docs/getting-started and sign in by running agy`, código 1.
 - **Given** um `agy` cuja listagem de modelos (`agy models`) sai com erro de autenticação **When** se roda o preflight **Then** a linha diz `agy is not signed in; run agy and sign in with your account`, código 1. O preflight nunca roda `agy -p` e nunca gasta cota.
 - **Given** o `agy` falso no modo `ok` **When** o provedor roda uma tarefa **Then**:
-  - a chamada tem `-p`, `--output-format stream-json`, `--mode accept-edits`, `--sandbox` e `--print-timeout 300s`, e nunca `--dangerously-skip-permissions`, `--add-dir` nem `--model`;
+  - a chamada tem `-p`, `--output-format stream-json`, `--mode accept-edits`, `--sandbox`, `--print-timeout 300s`, `--disable-slash-commands` e `--settings` com `deny` para `read_url(*)`, `execute_url(*)`, `mcp(*)` e `command(*)`, só daquela sessão; e nunca `--dangerously-skip-permissions`, `--add-dir` nem `--model`;
   - o processo recebe só as variáveis `HOME`, `USER`, `LOGNAME`, `PATH`, `LANG`, `LC_ALL`, `LC_CTYPE` e `TMPDIR`;
   - a pasta de trabalho é uma pasta temporária nova, que começa só com `photo.jpg` e é apagada no fim;
   - o relato `stream-json` é lido evento por evento, no formato aninhado da documentação (`event` mais o objeto do evento, como `step_update.tool_name`);
@@ -286,12 +286,12 @@ classDiagram
    - **Escopo e orçamento:** pipeline mínimo, sete experimentos definidos e só a rodada do E9, com 12 tarefas e teto local de 20 por dia, por decisão do usuário em 2026-12-02. A F2 passa a ter duas mudanças (`GLW-002` e `GLW-003`), e as fases seguintes ficam com `GLW-004` a `GLW-008`.
    - **Isolamento, critérios registrados antes, rodadas fora do repositório, livro de cota e download do modelo** seguem o [ADR 0008](../../docs/adr/0008-run-the-model-lab-isolated-with-pre-registered-criteria.md), aceito em 2026-12-02 e atualizado por este prompt-update com a lista de permissão, o relato em fluxo, o ambiente mínimo e o canário.
    - **Chamada do `agy`**, pela documentação oficial lida em 2026-12-02:
-     - o comando é `agy -p <tarefa> --output-format stream-json --mode accept-edits --sandbox --print-timeout 300s`, com `cwd` numa pasta temporária nova;
+     - o comando é `agy -p <tarefa> --output-format stream-json --mode accept-edits --sandbox --print-timeout 300s --disable-slash-commands --settings <regras>`, com `cwd` numa pasta temporária nova;
      - o `stream-json` traz um evento por linha, com o campo `event` (`init`, `step_update`, `result`) e o objeto do evento aninhado (`init.tools`, `step_update.tool_name`, `step_update.tool_info`, o `result` com `status`, `error`, `duration_seconds` e `usage`); o leitor aceita também as chaves no nível de cima;
      - o modo `accept-edits` aceita gravar arquivos na pasta, e um comando de shell fica sem aprovação, o que em headless quer dizer negado;
      - por padrão, ler URL (`read_url`), o navegador (`execute_url`) e o MCP caem em "perguntar", o que em headless também é negação silenciosa;
      - `--sandbox` liga o sandbox, que corta rede e arquivos, mas só dos comandos de shell;
-     - a configuração do `agy` é só do usuário (`~/.gemini/antigravity-cli/settings.json`), sem arquivo por pasta nem flag de configuração; o Glowly não consegue negar ferramentas por configuração sem mexer nela, e não mexe ([ADR 0003](../../docs/adr/0003-use-the-plan-quota-through-the-antigravity-cli.md)). A pesquisa fica em `docs/research/2026-12-02-antigravity-cli-headless.md`.
+     - a configuração gravada do `agy` é só do usuário (`~/.gemini/antigravity-cli/settings.json`), e o Glowly nunca a toca ([ADR 0003](../../docs/adr/0003-use-the-plan-quota-through-the-antigravity-cli.md)). A ajuda do `agy` 1.5.21, conferida em 2026-12-02, mostra `--settings`, que aplica chaves do `settings.json` só àquela sessão, sem gravar; a documentação lida não a cita. Por ela, cada tarefa recebe `{"permissions": {"deny": ["read_url(*)", "execute_url(*)", "mcp(*)", "command(*)"]}}`, e `deny` vence qualquer `allow` da pessoa. `--disable-slash-commands` desliga a expansão de comandos e skills no modo de uma tarefa, para que um texto na foto não acione nenhum. A pesquisa fica em `docs/research/2026-12-02-antigravity-cli-headless.md`.
 
      Nunca entram `--dangerously-skip-permissions`, `--add-dir` nem `--model`. O Glowly nunca lê nem escreve `~/.gemini/antigravity-cli/`, e a credencial fica no Keychain do sistema.
    - **Como a foto entra e a saída sai:** o headless não tem flag de arquivo. A foto vai como `photo.jpg` na pasta, e a tarefa pede pelo nome para editá-la com a ferramenta de imagem e salvar `out.png` ali. Se a saída não aparecer, o estado é `no_output`, e o E9 registra o que a ferramenta fez. Mudar esse contrato depois do E9 passa por `spdd-prompt-update`.
@@ -372,7 +372,7 @@ classDiagram
    - O MediaPipe pesa (`matplotlib`, `sounddevice`, OpenCV contrib) → aceitável numa ferramenta de visão; o import fica preguiçoso, só no código de rosto.
    - O hash do modelo pode mudar no servidor → `setup` recusa e apaga; trocar o hash exige commit.
    - A lista de permissão pode barrar uma ferramenta legítima de nome desconhecido → o canário roda antes do E9 e mostra os nomes reais.
-   - Uma regra `allow` que a pessoa tenha posto nas configurações do `agy` para URL, navegador ou MCP reabriria o canal → o `docs/lab.md` pede para não ter essas regras e sugere `deny` para `read_url(*)`, `execute_url(*)` e `mcp(*)`; o canário confere.
+   - Uma regra `allow` que a pessoa tenha posto nas configurações do `agy` para URL, navegador ou MCP reabriria o canal → o `deny` da sessão por `--settings` vence qualquer `allow`; o `docs/lab.md` ainda sugere o mesmo `deny` na configuração da pessoa, e o canário confere.
 
 ## Structure
 
@@ -567,7 +567,7 @@ classDiagram
   - `glowly data validate` continua abaixo de 2 s.
 - **Segurança e privacidade:**
   - só a cópia de envio (reduzida, sem metadados, `photo.jpg`) sai da máquina;
-  - nunca entram `--dangerously-skip-permissions`, `--add-dir` nem `--model`;
+  - nunca entram `--dangerously-skip-permissions`, `--add-dir` nem `--model`; toda tarefa nega URL, navegador, MCP e shell por `--settings` da sessão e desliga comandos e skills por `--disable-slash-commands`;
   - o Glowly nunca lê nem escreve `~/.gemini/antigravity-cli/` nem o Keychain;
   - a pasta da tarefa é nova e apagada no fim;
   - ferramenta fora da lista de permissão ou caminho fora da pasta encerra o `agy` no ato e reprova a tarefa; arquivo inesperado, ou nenhuma ferramenta observada, também reprova;
