@@ -3,7 +3,7 @@ from pathlib import Path
 from glowly.catalog.docs import INTRO_TEMPLATE, LOOKS_DOC, docs_are_current
 from glowly.catalog.loader import Catalog, load_catalog
 from glowly.catalog.rules import load_forbidden_phrases
-from glowly.catalog.schema import SCHEMA_FILE, schema_is_current
+from glowly.catalog.schema import SCHEMA_FILE, schema_is_current, stale_schemas
 from glowly.catalog.validate import validate_catalog
 from glowly.guard.names import load_hashes, scan_repository
 from glowly.models.enums import LookStatus
@@ -35,7 +35,7 @@ def _catalog() -> Catalog:
 
 def test_catalog_has_the_twelve_core_and_twenty_beta_looks() -> None:
     catalog = _catalog()
-    assert catalog.data_version == "0.1.0"
+    assert catalog.data_version == "0.2.0"
     assert len(catalog.looks) == 32
     core = [look.codename for look in catalog.looks if look.status is LookStatus.CORE]
     beta = [look for look in catalog.looks if look.status is LookStatus.BETA]
@@ -69,6 +69,7 @@ def test_generated_files_are_current() -> None:
     catalog = _catalog()
     intro = (ROOT / INTRO_TEMPLATE).read_text(encoding="utf-8")
     assert schema_is_current(DATA / SCHEMA_FILE)
+    assert stale_schemas(DATA) == []
     assert docs_are_current(ROOT / LOOKS_DOC, catalog, intro)
 
 

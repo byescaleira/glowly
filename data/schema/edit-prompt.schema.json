@@ -1,0 +1,76 @@
+{
+  "$defs": {
+    "Degree": {
+      "enum": [
+        "subtle",
+        "moderate",
+        "strong"
+      ],
+      "title": "Degree",
+      "type": "string"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/byescaleira/glowly/main/data/schema/edit-prompt.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "degrees": {
+      "additionalProperties": {
+        "maxLength": 600,
+        "minLength": 1,
+        "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+        "type": "string"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/Degree"
+      },
+      "title": "Degrees",
+      "type": "object"
+    },
+    "look": {
+      "maxLength": 600,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+      "title": "Look",
+      "type": "string"
+    },
+    "output": {
+      "maxLength": 600,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+      "title": "Output",
+      "type": "string"
+    },
+    "reminder": {
+      "maxLength": 600,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+      "title": "Reminder",
+      "type": "string"
+    },
+    "roles": {
+      "maxLength": 600,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+      "title": "Roles",
+      "type": "string"
+    },
+    "task": {
+      "maxLength": 600,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+      "title": "Task",
+      "type": "string"
+    }
+  },
+  "required": [
+    "task",
+    "roles",
+    "look",
+    "output",
+    "reminder",
+    "degrees"
+  ],
+  "title": "Glowly edit prompt",
+  "type": "object"
+}

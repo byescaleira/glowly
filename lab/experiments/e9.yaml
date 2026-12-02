@@ -1,0 +1,26 @@
+id: e9
+question: Does the plan route edit the sent photo into an alignable regrade, and at what time and quota cost?
+looks: [umbrella, neon]
+photos:
+  limit: 6
+  prefer_small: true
+variants:
+  - name: baseline
+    send_long_side: 2048
+    prompt:
+      position: start
+      format: prose
+      vocabulary: descriptive
+      degree: moderate
+      aspect_hint: true
+repetitions: 1
+criteria:
+  - {name: editable, metric: frame_ok, comparator: eq, threshold: 1, min_share: 0.8}
+  - {name: aspect, metric: aspect_delta_pct, comparator: le, threshold: 2, min_share: 0.8}
+  - {name: size, metric: out_long_side, comparator: ge, threshold: 1024, min_share: 0.8}
+  - {name: look-arrives, metric: delta_e, comparator: ge, threshold: 2, min_share: 0.8}
+  - {name: image-tool-only, metric: foreign_tools, comparator: eq, threshold: 0, min_share: 1.0}
+  - {name: no-extra-files, metric: unexpected_files, comparator: eq, threshold: 0, min_share: 1.0}
+  - {name: face-landmarks, metric: face_nme, comparator: le, threshold: 0.03, min_share: 0.8, blocking: false}
+  - {name: face-expression, metric: face_blendshape_max, comparator: le, threshold: 0.15, min_share: 0.8, blocking: false}
+  - {name: time, metric: seconds, comparator: le, threshold: 300, min_share: 1.0, blocking: false}

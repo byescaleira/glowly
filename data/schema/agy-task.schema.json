@@ -1,0 +1,27 @@
+{
+  "$id": "https://raw.githubusercontent.com/byescaleira/glowly/main/data/schema/agy-task.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "aspect": {
+      "maxLength": 600,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+      "title": "Aspect",
+      "type": "string"
+    },
+    "template": {
+      "maxLength": 4000,
+      "minLength": 1,
+      "pattern": "^[^\\x00-\\x09\\x0b-\\x1f\\x7f]*$",
+      "title": "Template",
+      "type": "string"
+    }
+  },
+  "required": [
+    "template",
+    "aspect"
+  ],
+  "title": "Glowly Antigravity task",
+  "type": "object"
+}

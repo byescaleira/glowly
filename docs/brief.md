@@ -413,7 +413,8 @@ data/
 │   ├── relight-compat.yaml        intenções de luz aceitas por tipo de luz da foto
 │   ├── selection.yaml             pesos da pontuação
 │   └── qc.yaml                    limiares da checagem
-├── prompts/edit.en.j2             camadas L1–L8 e a tarefa do Antigravity
+├── prompts/edit.en.yaml           camadas L1–L7 (e L8 a partir da F3)
+├── prompts/agy-task.en.yaml       a tarefa do Antigravity
 └── schema/*.schema.json           JSON Schema 2020-12 de cada tipo
 ```
 
@@ -466,11 +467,11 @@ Nenhum look tem campo de artista, fonte que nomeie um artista ou alias com nome 
 | --- | --- | --- | --- | --- |
 | Landmarks (478) e expressão (52 blendshapes) | MediaPipe Face Landmarker | Apache-2.0 | Apache-2.0 | padrão |
 | Segmentação (cabelo, pele do rosto, pele do corpo, roupa) | MediaPipe multiclass selfie segmenter (256 × 256, refinada com o original como guia) | Apache-2.0 | Apache-2.0 | padrão |
-| Alinhamento | OpenCV ECC | Apache-2.0 | — | padrão |
+| Alinhamento | OpenCV ECC (`opencv-contrib-python`, a variante que o MediaPipe exige) | Apache-2.0 (rodas com FFmpeg em LGPL) | — | padrão |
 | Estrutura | SSIM de gradiente (OpenCV ou scikit-image) | Apache-2.0 / BSD-3 | — | padrão |
 | Transferência | grade bilateral própria em numpy, a partir do artigo de Bilateral Guided Upsampling (Chen et al., 2016; referência google/bgu, Apache-2.0, arquivada) | nossa | — | padrão |
 | Identidade facial | OpenCV Zoo SFace | Apache-2.0 | a confirmar | só no modo generativo, instalação opcional |
-| HEIC | pillow-heif | a confirmar (libheif é LGPL) | — | padrão |
+| HEIC (leitura) | pi-heif | BSD-3, com libheif e libde265 em LGPLv3 nas rodas | — | padrão; o pillow-heif fica de fora porque as rodas dele saem em GPLv2 (x265) |
 
 - **O modo fiel não precisa de modelo de identidade:** o pixel do rosto vem do original; landmarks e estrutura bastam para decidir se o rosto da saída serve para ensinar a luz.
 - **Fora:** InsightFace (pesos só para pesquisa não comercial), dlib 68 landmarks (sem uso comercial), DINOv3 (licença própria), o removedor de fundo do IC-Light (não comercial).

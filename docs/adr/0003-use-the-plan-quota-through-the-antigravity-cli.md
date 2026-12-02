@@ -2,7 +2,7 @@
 
 - **Estado:** Aceito
 - **Data:** 2026-12-01
-- **Mudança:** nenhuma (validada no `GLW-002`, experimento E9)
+- **Mudança:** [`GLW-002`](../../spdd/prompt/GLW-002-202612020005-[Feat]-lab-pipeline-and-e9.md): o E9 de 2026-12-02 saiu `inconclusive` pela cota de imagens (7 de 12 tarefas, as 7 alinháveis), e a decisão continua; o E9 termina na `GLW-003` ([ADR 0009](0009-record-the-e9-run-as-inconclusive-by-image-quota.md))
 
 ## Contexto
 
@@ -22,6 +22,7 @@ O Glowly quer usar a assinatura Google AI da pessoa, não a API paga ([pesquisa]
 - O modelo é o que a ferramenta de imagem do Antigravity usa (hoje, segundo a documentação, o Nano Banana 2), sem escolha de modelo nem de parâmetros finos; a transferência fiel compensa, porque o detalhe vem do original.
 - O agente do Antigravity pode reescrever o prompt: a tarefa pede repasse literal e a checagem pega o que escapar.
 - A cota não tem número oficial; o teto local e o modo `parametric` evitam travar a pessoa.
+- No `agy` 1.5.21, a edição passa pelo subagente embutido `image-generator`, e a ferramenta de imagem grava a saída na pasta de conversas do `agy`. O Glowly lê só essa imagem, a da própria tarefa, e apaga as conversas da tarefa com `agy conversations clean` ([ADR 0008](0008-run-the-model-lab-isolated-with-pre-registered-criteria.md)); a credencial e a configuração continuam intocadas.
 
 ## Alternativas consideradas
 

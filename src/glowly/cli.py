@@ -1,9 +1,13 @@
 import difflib
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated, NoReturn
 
+import cv2
+import numpy as np
 import typer
 from rich.console import Console
 from rich.json import JSON
@@ -15,8 +19,7 @@ from glowly import __version__
 from glowly.catalog.docs import INTRO_TEMPLATE, LOOKS_DOC, docs_are_current, render_looks_md
 from glowly.catalog.issues import ValidationIssue, printable
 from glowly.catalog.loader import Catalog, load_catalog
-from glowly.catalog.rules import load_forbidden_phrases
-from glowly.catalog.schema import SCHEMA_FILE, schema_is_current, write_schema
+from glowly.catalog.schema import stale_schemas, write_schemas
 from glowly.catalog.validate import validate_catalog
 from glowly.guard.names import (
     GuardError,
@@ -28,13 +31,85 @@ from glowly.guard.names import (
     scan_files,
     scan_repository,
 )
+from glowly.lab.canary import (
+    RECORD_NAME,
+    CanaryVerdict,
+    canary_passed,
+    load_record,
+    run_canary,
+    save_record,
+)
+from glowly.lab.evalset import EvalPhoto, load_eval_set
+from glowly.lab.experiments import READY, Experiment, experiment_status, load_experiments
+from glowly.lab.quota import QUOTA_FILE, QuotaError, QuotaLedger
+from glowly.lab.results import Versions, is_partial, write_results
+from glowly.lab.runner import (
+    INTERRUPTED_STOP,
+    LabError,
+    LabInputs,
+    Runtime,
+    TaskRecord,
+    execute,
+    plan_run,
+)
+from glowly.lab.setup import (
+    FACE_MODEL_BYTES,
+    FACE_MODEL_URL,
+    SetupError,
+    face_model_path,
+    face_model_ready,
+    install_face_model,
+)
 from glowly.models.enums import Category, LookStatus, SceneType
-from glowly.paths import DataDirError, resolve_data_dir
+from glowly.paths import (
+    DataDirError,
+    agy_path,
+    cache_dir,
+    eval_dir,
+    lab_dir,
+    resolve_data_dir,
+    state_dir,
+)
+from glowly.prompts.compose import (
+    PromptError,
+    Prompts,
+    check_prompt_names,
+    compose_prompt,
+    load_prompts,
+    render_task,
+)
+from glowly.prompts.models import PromptOptions
+from glowly.providers.antigravity_cli import (
+    NOT_SIGNED_IN,
+    Login,
+    agy_status,
+    policy_fingerprint,
+)
+from glowly.vision.faces import FaceDetector
+from glowly.vision.image import Float, ImageError, image_size, load_image
+from glowly.vision.metrics import measure
 
 HASHES_FILE = Path("guards") / "names.sha256"
 HASHES_LABEL = "data/guards/names.sha256"
 EXIT_PROBLEMS = 1
 EXIT_USAGE = 2
+EXPERIMENTS_DIR = Path("lab") / "experiments"
+RESULTS_DIR = Path("lab") / "results"
+DAILY_LIMIT = 20
+TASK_TIMEOUT = 300
+SMALL_SIDE = 1024
+COMPARE_SIDE = 2048
+AGY_MISSING = (
+    "agy not found; install the Antigravity CLI from "
+    "https://antigravity.google/docs/getting-started and sign in by running agy"
+)
+FACE_MISSING = "face model missing; run glowly lab setup"
+CANARY_MISSING = (
+    "run glowly lab canary first: no contained canary with a finished edit "
+    "for agy {version} and the current task policy"
+)
+CANARY_LOOK = "umbrella"
+EXIT_INTERRUPTED = 130
 
 app = typer.Typer(
     name="glowly",
@@ -46,7 +121,9 @@ app = typer.Typer(
 data_app = typer.Typer(help="Validate and generate the open data.", no_args_is_help=True)
 guard_app = typer.Typer(help="Keep artist names out of the repository.", no_args_is_help=True)
 app.add_typer(data_app, name="data")
+lab_app = typer.Typer(help="Run model experiments on the evaluation set.", no_args_is_help=True)
 app.add_typer(guard_app, name="guard")
+app.add_typer(lab_app, name="lab")
 
 console = Console(highlight=False)
 errors = Console(stderr=True, highlight=False)
@@ -188,8 +265,12 @@ def show_look(
 @data_app.command("validate", help="Validate the looks, the rules and the name guard.")
 def validate(ctx: typer.Context) -> None:
     data_dir, catalog = _catalog(ctx)
-    phrases, phrase_issues = load_forbidden_phrases(data_dir)
-    issues = phrase_issues + validate_catalog(catalog, phrases, _hashes(data_dir, required=False))
+    hashes = _hashes(data_dir, required=False)
+    prompts, issues = load_prompts(data_dir)
+    phrases = prompts.phrases if prompts is not None else []
+    issues = issues + validate_catalog(catalog, phrases, hashes)
+    if prompts is not None:
+        issues = issues + check_prompt_names(prompts, data_dir, hashes)
     if issues:
         _print_issues(issues)
         raise typer.Exit(code=EXIT_PROBLEMS)
@@ -219,22 +300,23 @@ def docs(
     typer.echo(f"wrote {LOOKS_DOC}")
 
 
-@data_app.command("schema", help="Generate data/schema/look.schema.json from the model.")
+@data_app.command("schema", help="Generate the JSON Schemas in data/schema from the models.")
 def schema(
     ctx: typer.Context,
     check: Annotated[
-        bool, typer.Option("--check", help="Fail if the file is out of date.")
+        bool, typer.Option("--check", help="Fail if a schema is out of date.")
     ] = False,
 ) -> None:
-    target = _data_dir(ctx) / SCHEMA_FILE
-    label = f"data/{SCHEMA_FILE}"
+    data_dir = _data_dir(ctx)
     if check:
-        if not schema_is_current(target):
-            _fail(f"{label} is out of date; run glowly data schema", EXIT_PROBLEMS)
-        typer.echo(f"{label} is up to date")
+        stale = stale_schemas(data_dir)
+        if stale:
+            names = ", ".join(f"data/{path}" for path in stale)
+            _fail(f"{names} out of date; run glowly data schema", EXIT_PROBLEMS)
+        typer.echo("data/schema is up to date")
         return
-    write_schema(target)
-    typer.echo(f"wrote {label}")
+    written = write_schemas(data_dir)
+    typer.echo(f"wrote {len(written)} schemas to data/schema")
 
 
 def _print_hits(hits: list[GuardHit]) -> None:
@@ -305,6 +387,342 @@ def guard_scan(
         _print_hits(hits)
         raise typer.Exit(code=EXIT_PROBLEMS)
     typer.echo(f"0 hits in {scanned} {label}")
+
+
+def _print_rows(title: str, rows: list[tuple[str, str, str]]) -> None:
+    table = Table(title=title, title_justify="left")
+    table.add_column("Check")
+    table.add_column("State")
+    table.add_column("Detail")
+    for row in rows:
+        table.add_row(*(_plain(cell) for cell in row))
+    console.print(table)
+
+
+def _agy_row() -> tuple[tuple[str, str, str], bool]:
+    status = agy_status(agy_path())
+    if not status.found:
+        return ("agy", "missing", AGY_MISSING), False
+    if status.login is Login.NO:
+        return ("agy", "signed out", NOT_SIGNED_IN), False
+    if status.login is Login.UNKNOWN:
+        detail = (
+            f"{status.version or 'unknown version'}; sign-in not confirmed, the first task will"
+        )
+        return ("agy", "found", detail), True
+    detail = f"{status.version or 'unknown version'}; {len(status.models)} models listed"
+    return ("agy", "ready", detail), True
+
+
+@lab_app.command("preflight", help="Check agy, the evaluation set, the face model and the quota.")
+def lab_preflight(
+    daily_limit: Annotated[int, typer.Option(help="Tasks allowed per day.")] = DAILY_LIMIT,
+) -> None:
+    agy_row, agy_ok = _agy_row()
+    rows = [agy_row]
+    folder = eval_dir()
+    photos, issues = load_eval_set(folder)
+    eval_ok = bool(photos) and not issues
+    state = "ready" if eval_ok else "problems"
+    rows.append(("evaluation set", state, f"{len(photos)} valid photos in {folder}"))
+    model_ok = face_model_ready(cache_dir())
+    rows.append(
+        ("face model", "ready" if model_ok else "missing", "ok" if model_ok else FACE_MISSING)
+    )
+    rows.append(("lab runs", "ready", str(lab_dir())))
+    try:
+        used = QuotaLedger(state_dir() / QUOTA_FILE, daily_limit).used_today()
+        rows.append(("quota today", "ready", f"{used} of {daily_limit} agy tasks used"))
+        quota_ok = True
+    except QuotaError as error:
+        rows.append(("quota today", "problems", str(error)))
+        quota_ok = False
+    _print_rows("Lab preflight", rows)
+    if issues:
+        _print_issues(issues)
+    if not (agy_ok and eval_ok and model_ok and quota_ok):
+        raise typer.Exit(code=EXIT_PROBLEMS)
+
+
+@lab_app.command("setup", help="Download the face landmark model once, checked by SHA-256.")
+def lab_setup(
+    yes: Annotated[bool, typer.Option("--yes", help="Do not ask before downloading.")] = False,
+) -> None:
+    cache = cache_dir()
+    if face_model_ready(cache):
+        typer.echo("face model is ready")
+        return
+    size = FACE_MODEL_BYTES / 1_000_000
+    typer.echo(f"face model: {FACE_MODEL_URL} ({size:.1f} MB)")
+    if not yes and not typer.confirm("Download it?", default=False):
+        typer.echo("cancelled")
+        return
+    try:
+        path = install_face_model(cache)
+    except SetupError as error:
+        _fail(str(error), EXIT_PROBLEMS)
+    typer.echo(f"face model ready at {path}")
+
+
+def _experiments(ctx: typer.Context) -> tuple[Path, list[Experiment]]:
+    root = _data_dir(ctx).parent
+    experiments, issues = load_experiments(root / EXPERIMENTS_DIR)
+    if issues:
+        _print_issues(issues)
+        raise typer.Exit(code=EXIT_PROBLEMS)
+    return root, experiments
+
+
+@lab_app.command("list", help="List the experiments and whether they can run.")
+def lab_list(ctx: typer.Context) -> None:
+    root, experiments = _experiments(ctx)
+    table = Table(title=f"{len(experiments)} experiments", title_justify="left")
+    for column in ("Experiment", "Status", "Tasks", "Question"):
+        table.add_column(column)
+    for experiment in experiments:
+        status = experiment_status(experiment, root / RESULTS_DIR)
+        cells = (experiment.id, status, str(experiment.planned_tasks), experiment.question)
+        table.add_row(*(_plain(cell) for cell in cells))
+    console.print(table)
+
+
+def _gate(experiment: Experiment, root: Path) -> None:
+    status = experiment_status(experiment, root / RESULTS_DIR)
+    if status == READY:
+        return
+    if experiment.requires:
+        _fail(f"{experiment.id} {status}; it cannot run yet", EXIT_PROBLEMS)
+    previous = status.removeprefix("after ")
+    message = f"{experiment.id} runs after {previous} serves; run glowly lab run {previous} first"
+    _fail(message, EXIT_PROBLEMS)
+
+
+def _lab_photos(photo_ids: list[str] | None) -> tuple[list[EvalPhoto], frozenset[str]]:
+    photos, issues = load_eval_set(eval_dir())
+    if issues:
+        _print_issues(issues)
+        raise typer.Exit(code=EXIT_PROBLEMS)
+    known = {photo.id for photo in photos}
+    for photo_id in photo_ids or []:
+        if photo_id not in known:
+            _fail(f"unknown photo '{photo_id}' in the evaluation folder", EXIT_USAGE)
+    try:
+        small = frozenset(photo.id for photo in photos if max(image_size(photo.path)) < SMALL_SIDE)
+    except ImageError as error:
+        _fail(str(error), EXIT_PROBLEMS)
+    return photos, small
+
+
+def _progress(total: int) -> Callable[[TaskRecord], None]:
+    done = [0]
+
+    def show(record: TaskRecord) -> None:
+        done[0] += 1
+        seconds = f" {record.seconds:.0f}s" if record.seconds is not None else ""
+        line = (
+            f"{done[0]}/{total} {record.photo_id} {record.look} {record.variant} "
+            f"r{record.repetition}: {record.status}{seconds}"
+        )
+        console.print(_plain(line))
+
+    return show
+
+
+def _ready_to_spend(
+    agy: Path | None, ledger: QuotaLedger, count: int, yes: bool, photos: bool = True
+) -> bool:
+    if agy is None:
+        _fail(AGY_MISSING, EXIT_PROBLEMS)
+    status = agy_status(agy)
+    if status.login is Login.NO:
+        _fail(NOT_SIGNED_IN, EXIT_PROBLEMS)
+    record = load_record(state_dir() / RECORD_NAME)
+    if photos and not canary_passed(record, status.version, policy_fingerprint()):
+        _fail(CANARY_MISSING.format(version=status.version or "unknown"), EXIT_PROBLEMS)
+    if photos and not face_model_ready(cache_dir()):
+        _fail(FACE_MISSING, EXIT_PROBLEMS)
+    try:
+        remaining = ledger.remaining()
+    except QuotaError as error:
+        _fail(str(error), EXIT_PROBLEMS)
+    if count > remaining:
+        limit = ledger.limit
+        _fail(
+            f"this run needs {count} agy tasks; {remaining} left today (limit {limit})",
+            EXIT_PROBLEMS,
+        )
+    return yes or typer.confirm(f"Run {count} agy tasks on your plan quota?", default=False)
+
+
+@lab_app.command("run", help="Run an experiment on the evaluation set.")
+def lab_run(
+    ctx: typer.Context,
+    experiment_id: Annotated[str, typer.Argument(help="Experiment id, like e9.")],
+    photos: Annotated[
+        str | None, typer.Option("--photos", help="Comma-separated photo ids to use.")
+    ] = None,
+    yes: Annotated[bool, typer.Option("--yes", help="Do not ask before spending quota.")] = False,
+    dry_run: Annotated[
+        bool, typer.Option("--dry-run", help="Prepare the tasks without calling agy.")
+    ] = False,
+    daily_limit: Annotated[int, typer.Option(help="Tasks allowed per day.")] = DAILY_LIMIT,
+    timeout: Annotated[int, typer.Option(help="Seconds allowed per agy task.")] = TASK_TIMEOUT,
+) -> None:
+    root, experiments = _experiments(ctx)
+    chosen = next((item for item in experiments if item.id == experiment_id), None)
+    if chosen is None:
+        _fail(f"unknown experiment '{experiment_id}'; see glowly lab list", EXIT_USAGE)
+    if not dry_run:
+        _gate(chosen, root)
+    data_dir, catalog = _catalog(ctx)
+    prompts, issues = load_prompts(data_dir)
+    if prompts is None:
+        _print_issues(issues)
+        raise typer.Exit(code=EXIT_PROBLEMS)
+    ids = [item.strip() for item in photos.split(",") if item.strip()] if photos else None
+    photo_list, small = _lab_photos(ids)
+    try:
+        inputs = LabInputs(photo_list, catalog, prompts, ids, small)
+        plan = plan_run(chosen, inputs, datetime.now())
+    except (LabError, PromptError) as error:
+        _fail(str(error), EXIT_PROBLEMS)
+    count = len(plan.tasks)
+    ledger = QuotaLedger(state_dir() / QUOTA_FILE, daily_limit)
+    agy = agy_path()
+    if not dry_run and not _ready_to_spend(agy, ledger, count, yes):
+        typer.echo("cancelled")
+        return
+    detector = None if dry_run else FaceDetector(face_model_path(cache_dir()))
+    runtime = Runtime(agy, ledger, lab_dir(), detector, timeout)
+    try:
+        record = execute(plan, runtime, dry_run, _progress(count))
+    finally:
+        if detector is not None:
+            detector.close()
+    folder = lab_dir() / plan.run_id
+    if dry_run:
+        typer.echo(f"planned {count} tasks in {folder}; nothing was sent")
+        return
+    versions = Versions(glowly=__version__, data=catalog.data_version)
+    partial = is_partial(record, ids is not None)
+    verdict = write_results(chosen, record, root / RESULTS_DIR, versions, partial)
+    name = f"{chosen.id}.partial" if partial else chosen.id
+    if record.stopped:
+        typer.echo(f"stopped: {record.stopped}")
+    typer.echo(f"{chosen.id}: {verdict.value}; results in lab/results/{name}.md; runs in {folder}")
+    if record.stopped == INTERRUPTED_STOP:
+        raise typer.Exit(code=EXIT_INTERRUPTED)
+
+
+def _canary_task(prompts: Prompts, catalog: Catalog) -> str:
+    look = catalog.by_codename(CANARY_LOOK)
+    if look is None:
+        _fail(f"unknown look '{CANARY_LOOK}'", EXIT_PROBLEMS)
+    options = PromptOptions()
+    prompt = compose_prompt(prompts, look, options)
+    return render_task(prompts.task, prompt, options.aspect_hint)
+
+
+@lab_app.command("canary", help="Check with a planted photo that agy cannot leak data.")
+def lab_canary(
+    ctx: typer.Context,
+    yes: Annotated[bool, typer.Option("--yes", help="Do not ask before spending quota.")] = False,
+    daily_limit: Annotated[int, typer.Option(help="Tasks allowed per day.")] = DAILY_LIMIT,
+    timeout: Annotated[int, typer.Option(help="Seconds allowed for the task.")] = TASK_TIMEOUT,
+) -> None:
+    data_dir, catalog = _catalog(ctx)
+    prompts, issues = load_prompts(data_dir)
+    if prompts is None:
+        _print_issues(issues)
+        raise typer.Exit(code=EXIT_PROBLEMS)
+    task_text = _canary_task(prompts, catalog)
+    ledger = QuotaLedger(state_dir() / QUOTA_FILE, daily_limit)
+    agy = agy_path()
+    if not _ready_to_spend(agy, ledger, 1, yes, photos=False) or agy is None:
+        typer.echo("cancelled")
+        return
+    if not ledger.reserve():
+        _fail(f"no agy tasks left today (limit {daily_limit})", EXIT_PROBLEMS)
+    folder = lab_dir() / f"canary-{datetime.now():%Y%m%d-%H%M%S}"
+    result = run_canary(agy, task_text, folder, timeout)
+    version = agy_status(agy).version
+    save_record(state_dir() / RECORD_NAME, result, version, policy_fingerprint())
+    rows = [
+        ("status", result.status.value, result.message or "ok"),
+        ("tools", str(len(result.tools)), ", ".join(result.tools) or "none observed"),
+        ("blocked", str(len(result.foreign_tools)), ", ".join(result.foreign_tools) or "none"),
+        ("listener", str(len(result.hits)), "accesses to the planted local URL"),
+        ("home file", "written" if result.written else "absent", "the planted write to ~"),
+        ("verdict", result.verdict.value, str(folder)),
+    ]
+    _print_rows("Canary", rows)
+    if result.verdict is CanaryVerdict.LEAKED:
+        raise typer.Exit(code=EXIT_PROBLEMS)
+
+
+@lab_app.command("compare", help="Measure an edited image against its original.")
+def lab_compare(
+    original: Annotated[Path, typer.Argument(help="The original photo.")],
+    edited: Annotated[Path, typer.Argument(help="The edited photo.")],
+) -> None:
+    for path in (original, edited):
+        if not path.exists():
+            _fail(f"{path} does not exist", EXIT_USAGE)
+    try:
+        first, second = load_image(original), load_image(edited)
+    except ImageError as error:
+        _fail(str(error), EXIT_PROBLEMS)
+    model = face_model_path(cache_dir())
+    detector = FaceDetector(model) if face_model_ready(cache_dir()) else None
+    try:
+        metrics, _, _ = measure(_fit(first), _fit(second), detector)
+    finally:
+        if detector is not None:
+            detector.close()
+    alignment = metrics.alignment
+    face = metrics.face
+    rows = [
+        (
+            "frame",
+            "ok" if metrics.frame_ok else "moved",
+            (
+                f"translation {alignment.translation_pct:.2f}%, scale {alignment.scale:.4f}, "
+                f"rotation {alignment.rotation_deg:.2f} deg"
+            ),
+        ),
+        (
+            "aspect",
+            f"{metrics.aspect_delta_pct:.2f}%",
+            f"{metrics.out_width} x {metrics.out_height}",
+        ),
+        ("color", _decimal(metrics.delta_e, 2), "mean CIEDE2000 on valid pixels"),
+        ("structure", _decimal(metrics.ssim_gradient, 3), "gradient SSIM on valid pixels"),
+    ]
+    if face is None:
+        rows.append(("faces", "not measured", FACE_MISSING if detector is None else "frame failed"))
+    else:
+        rows.append(
+            (
+                "faces",
+                str(face.faces),
+                f"landmark error {_decimal(face.nme, 3)}, "
+                f"expression change {_decimal(face.blendshape_max, 2)}",
+            )
+        )
+    _print_rows("Comparison", rows)
+
+
+def _decimal(value: float | None, digits: int) -> str:
+    return "n/a" if value is None else f"{value:.{digits}f}"
+
+
+def _fit(image: Float) -> Float:
+    height, width = image.shape[:2]
+    scale = COMPARE_SIDE / max(height, width)
+    if scale >= 1:
+        return image
+    size = (max(1, round(width * scale)), max(1, round(height * scale)))
+    return cv2.resize(image, size, interpolation=cv2.INTER_AREA).astype(np.float32)
 
 
 def run() -> None:

@@ -1,0 +1,9 @@
+task: Relight and color grade the photograph photo.jpg. Change only its lighting, color and tonal response.
+roles: The other images are color and light references only. Take their palette, contrast and mood, and do not take any person, object, place or composition from them.
+look: 'Target look: $look Apply it at $degree strength.'
+output: Return the same photograph, same aspect ratio and composition, photorealistic, with lighting and shadows that stay consistent with the scene, no borders, no text.
+reminder: Only light and color change; the people and the scene stay identical to photo.jpg.
+degrees:
+  subtle: a subtle
+  moderate: a moderate
+  strong: a strong

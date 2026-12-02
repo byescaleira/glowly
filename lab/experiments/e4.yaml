@@ -1,0 +1,19 @@
+id: e4
+question: Do style images help the look arrive, or do they leak content into the photo?
+looks: [umbrella, neon]
+photos:
+  limit: 12
+variants:
+  - {name: text-only, style_images: 0}
+  - {name: one-plate, style_images: 1}
+  - {name: two-plates, style_images: 2}
+  - {name: three-plates, style_images: 3}
+criteria:
+  - {name: editable, metric: frame_ok, comparator: eq, threshold: 1, min_share: 0.8}
+  - {name: aspect, metric: aspect_delta_pct, comparator: le, threshold: 2, min_share: 0.8}
+  - {name: look-arrives, metric: delta_e, comparator: ge, threshold: 2, min_share: 0.8}
+  - {name: image-tool-only, metric: foreign_tools, comparator: eq, threshold: 0, min_share: 1.0}
+  - {name: face-landmarks, metric: face_nme, comparator: le, threshold: 0.03, min_share: 0.8, blocking: false}
+  - {name: face-expression, metric: face_blendshape_max, comparator: le, threshold: 0.15, min_share: 0.8, blocking: false}
+after: [e9]
+requires: style plates (F3)

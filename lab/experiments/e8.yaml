@@ -1,0 +1,16 @@
+id: e8
+question: How much does the output move or change its aspect ratio with and without the aspect hint?
+looks: [umbrella, neon]
+photos:
+  limit: 12
+variants:
+  - {name: with-aspect, prompt: {aspect_hint: true}}
+  - {name: without-aspect, prompt: {aspect_hint: false}}
+criteria:
+  - {name: editable, metric: frame_ok, comparator: eq, threshold: 1, min_share: 0.8}
+  - {name: aspect, metric: aspect_delta_pct, comparator: le, threshold: 2, min_share: 0.8}
+  - {name: look-arrives, metric: delta_e, comparator: ge, threshold: 2, min_share: 0.8}
+  - {name: image-tool-only, metric: foreign_tools, comparator: eq, threshold: 0, min_share: 1.0}
+  - {name: face-landmarks, metric: face_nme, comparator: le, threshold: 0.03, min_share: 0.8, blocking: false}
+  - {name: face-expression, metric: face_blendshape_max, comparator: le, threshold: 0.15, min_share: 0.8, blocking: false}
+after: [e9]

@@ -6,12 +6,13 @@ from typing import Union, get_args, get_origin
 from annotated_types import Ge, Gt, Le, Lt
 from pydantic import BaseModel, ValidationError
 
-from glowly.models.look import PLAIN_TEXT_PATTERN
+from glowly.models.look import MULTILINE_TEXT_PATTERN, PLAIN_TEXT_PATTERN
 
 RANGE_ERRORS = frozenset(
     {"greater_than_equal", "less_than_equal", "greater_than", "less_than"},
 )
 SHOWN_LENGTH = 80
+TEXT_PATTERNS = frozenset({PLAIN_TEXT_PATTERN, MULTILINE_TEXT_PATTERN})
 CONTROL_CHARACTERS = {code: f"\\x{code:02x}" for code in (*range(0x20), *range(0x7F, 0xA0))}
 
 
@@ -103,7 +104,7 @@ def _message(
             f"value {shown_value(received)} is out of range {allowed}",
             f"use a value in {allowed}",
         )
-    if kind == "string_pattern_mismatch" and pattern == PLAIN_TEXT_PATTERN:
+    if kind == "string_pattern_mismatch" and pattern in TEXT_PATTERNS:
         return (
             "text has a control character",
             "remove tabs, line breaks and other control characters",

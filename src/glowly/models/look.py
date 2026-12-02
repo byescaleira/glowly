@@ -21,6 +21,7 @@ from glowly.models.enums import (
 
 CODENAME_PATTERN = r"^[a-z][a-z0-9-]{2,23}$"
 PLAIN_TEXT_PATTERN = r"^[^\x00-\x1f\x7f]*$"
+MULTILINE_TEXT_PATTERN = r"^[^\x00-\x09\x0b-\x1f\x7f]*$"
 
 Unit = Annotated[float, Field(ge=0.0, le=1.0)]
 Hue = Annotated[float, Field(ge=0.0, le=360.0)]
