@@ -47,24 +47,28 @@ ENCODED_LIMIT = 0.0031308
 FULL_TURN = 360.0
 
 
-def _apply(matrix: Double, pixels: NDArray[np.floating]) -> Double:
-    return pixels.astype(np.float64) @ matrix.T
+def _apply(matrix: Double, pixels: NDArray[np.floating]) -> Float:
+    return np.asarray(pixels, dtype=np.float32) @ matrix.T.astype(np.float32)
 
 
 def srgb_decode(encoded: NDArray[np.floating]) -> Float:
-    values = encoded.astype(np.float64)
+    values = np.asarray(encoded, dtype=np.float32)
     magnitude = np.abs(values)
     linear = np.where(
-        magnitude <= LINEAR_LIMIT, magnitude / 12.92, ((magnitude + 0.055) / 1.055) ** 2.4
+        magnitude <= LINEAR_LIMIT,
+        magnitude / np.float32(12.92),
+        ((magnitude + np.float32(0.055)) / np.float32(1.055)) ** np.float32(2.4),
     )
     return (np.sign(values) * linear).astype(np.float32)
 
 
 def srgb_encode(linear: NDArray[np.floating]) -> Float:
-    values = linear.astype(np.float64)
+    values = np.asarray(linear, dtype=np.float32)
     magnitude = np.abs(values)
     encoded = np.where(
-        magnitude <= ENCODED_LIMIT, magnitude * 12.92, 1.055 * magnitude ** (1 / 2.4) - 0.055
+        magnitude <= ENCODED_LIMIT,
+        magnitude * np.float32(12.92),
+        np.float32(1.055) * magnitude ** np.float32(1 / 2.4) - np.float32(0.055),
     )
     return (np.sign(values) * encoded).astype(np.float32)
 

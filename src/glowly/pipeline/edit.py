@@ -1,4 +1,5 @@
-from dataclasses import dataclass
+import hashlib
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import cv2
@@ -40,7 +41,7 @@ from glowly.vision.image import OUTPUT_MAX_PIXELS, ImageError, load_image, make_
 from glowly.vision.lut import Lut3D
 from glowly.vision.oklab import linear_p3_to_oklab, linear_p3_to_srgb, oklab_to_linear_p3
 from glowly.vision.scopes import measure_scopes
-from glowly.vision.segmentation import RegionSegmenter
+from glowly.vision.segmentation import Regions, RegionSegmenter
 from glowly.vision.working import Original, from_encoded, read_original, to_encoded
 
 Float = NDArray[np.float32]
@@ -49,6 +50,7 @@ Mask = NDArray[np.bool_]
 SEND_LONG_SIDE = 2048
 SCOPE_SAMPLES = 1024
 HALF = 0.5
+SAMPLE_STEP = 7
 VISION_MISSING = "vision models missing; run glowly lab setup"
 NO_GENERATOR = "faithful and lut need a model output"
 SKIPPED_HINT = "face and region checks skipped; run glowly lab setup"
@@ -98,6 +100,20 @@ class EditOutcome:
     model_output: Path | None
 
 
+@dataclass
+class _OnceSegmenter:
+    inner: RegionSegmenter
+    key: tuple[tuple[int, ...], bytes] | None = None
+    regions: Regions | None = None
+
+    def segment(self, image_srgb: Float) -> Regions:
+        sample = np.ascontiguousarray(image_srgb[::SAMPLE_STEP, ::SAMPLE_STEP]).tobytes()
+        key = (image_srgb.shape, hashlib.sha256(sample).digest())
+        if self.regions is None or key != self.key:
+            self.key, self.regions = key, self.inner.segment(image_srgb)
+        return self.regions
+
+
 @dataclass(frozen=True)
 class _Generated:
     attempts: tuple[AttemptRecord, ...]
@@ -137,6 +153,12 @@ def _skin(original: Original, segmenter: RegionSegmenter | None, rules: Rules) -
 
 def _checkers(services: Services) -> Checkers:
     return Checkers(services.detector, services.segmenter)
+
+
+def _once(services: Services) -> Services:
+    if services.segmenter is None or isinstance(services.segmenter, _OnceSegmenter):
+        return services
+    return replace(services, segmenter=_OnceSegmenter(services.segmenter))
 
 
 def _parametric(
@@ -274,6 +296,7 @@ def _deliver_parametric(
 
 
 def edit_photo(request: EditRequest, services: Services) -> EditOutcome:
+    services = _once(services)
     original = read_original(request.photo)
     warnings: list[str] = []
     if services.detector is None or services.segmenter is None:

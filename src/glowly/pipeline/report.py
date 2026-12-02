@@ -85,6 +85,13 @@ def build_report(
         else {
             "structure_ok": final.structure_ok,
             "structure": {name: _round(value) for name, value in final.structure.items()},
+            "faces": None
+            if final.faces is None
+            else {
+                "count": final.faces.faces,
+                "landmark_error": _round(final.faces.nme),
+                "expression_change": _round(final.faces.blendshape_max),
+            },
             "look_delta_e": _round(final.look_delta_e),
             "skin_corrected": final.skin_corrected,
             "highlights_corrected": final.highlights_corrected,

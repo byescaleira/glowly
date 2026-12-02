@@ -423,10 +423,11 @@ def _largest_component(mask: Mask) -> int:
 
 
 def _structure(
-    original: Float, final: Float, context: FinalContext
+    soft: tuple[Float, Float], raw: tuple[Float, Float], context: FinalContext
 ) -> tuple[dict[str, float], FaceMetrics | None, bool, Mask | None]:
     rules = context.rules
-    correlation = correlation_map(original, final, rules.structure_floor)
+    original, final = raw
+    correlation = correlation_map(soft[0], soft[1], rules.structure_floor)
     low = correlation < rules.blob_correlation
     structure = {"composition": float(correlation.mean())}
     passed = structure["composition"] >= rules.composition_ssim
@@ -451,11 +452,7 @@ def _structure(
         after = context.checkers.detector.detect(final)
         faces = compare_faces(before, after)
         if before:
-            passed = (
-                passed
-                and (faces.nme or 0.0) <= rules.face_nme
-                and (faces.blendshape_max or 0.0) <= rules.face_blendshape
-            )
+            passed = passed and (faces.nme or 0.0) <= rules.face_nme
     return structure, faces, passed, skin
 
 
@@ -547,7 +544,9 @@ def check_final(original: Float, final: Float, context: FinalContext) -> tuple[F
     sigma = sigma if sigma >= rules.min_grain_sigma else 0.0
     soft_original = _soften(view_original, sigma)
     soft_final = _soften(view_final, sigma)
-    structure, faces, passed, skin = _structure(soft_original, soft_final, context)
+    structure, faces, passed, skin = _structure(
+        (soft_original, soft_final), (view_original, view_final), context
+    )
     skipped = tuple(
         name
         for name, checker in (

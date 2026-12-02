@@ -33,11 +33,6 @@
           "title": "Composition Ssim",
           "type": "number"
         },
-        "face_blendshape": {
-          "exclusiveMinimum": 0.0,
-          "title": "Face Blendshape",
-          "type": "number"
-        },
         "face_nme": {
           "exclusiveMinimum": 0.0,
           "title": "Face Nme",
@@ -111,7 +106,6 @@
         "blob_area",
         "region_blob_share",
         "face_nme",
-        "face_blendshape",
         "look_delta_e",
         "skin_tolerance_deg",
         "clipped_level",

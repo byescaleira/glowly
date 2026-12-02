@@ -420,7 +420,7 @@ classDiagram
         - o cabelo e a roupa com ΔE extra acima de 8 saem da máscara e ficam marcados como guardados.
      6. Uma fatia válida abaixo de 0,60 é a falha global `low_valid`.
    - **Checagem final (P11):**
-     - a estrutura é medida entre o resultado e o original reduzidos a até 2048 px, depois da suavização do grão, pela correlação local da luminância (o termo de estrutura do SSIM, janela gaussiana de σ 1,5, piso de 0,01). Ela reprova quando a média global fica abaixo de 0,80, quando aparece uma mancha com correlação abaixo de 0,5 maior que 0,5% da foto ou que 5% da área do rosto, do cabelo ou da roupa, ou quando landmarks passam de 0,03 e blendshapes de 0,15, com os modelos presentes. As médias por região vão para o relatório. O SSIM de gradiente, previsto antes, dava cerca de 0,6 só pela curva tonal de um look sobre textura fina e reprovava os 32 looks; a troca entrou na geração, com o ok do usuário (32 de 32 passam, pior global 0,92, maior mancha 0,02%; um bloco deslocado de 5% cai para 0,14 dentro dele);
+     - a estrutura é medida entre o resultado e o original reduzidos a até 2048 px, depois da suavização do grão, pela correlação local da luminância (o termo de estrutura do SSIM, janela gaussiana de σ 1,5, piso de 0,01). Ela reprova quando a média global fica abaixo de 0,80, quando aparece uma mancha com correlação abaixo de 0,5 maior que 0,5% da foto ou que 5% da área do rosto, do cabelo ou da roupa, ou quando os landmarks passam de 0,03, com os modelos presentes. A diferença dos blendshapes vai só para o relatório: na imagem final a geometria vem do original, e no QA com as fotos do usuário só recolorir movia os blendshapes de 0,17 a 0,42 com os landmarks parados (0,007 a 0,018), o que impedia 4 de 12 edições paramétricas; a troca entrou com o ok do usuário em 2026-12-02. As médias por região vão para o relatório. O SSIM de gradiente, previsto antes, dava cerca de 0,6 só pela curva tonal de um look sobre textura fina e reprovava os 32 looks; a troca entrou na geração, com o ok do usuário (32 de 32 passam, pior global 0,92, maior mancha 0,02%; um bloco deslocado de 5% cai para 0,14 dentro dele);
      - o look contra o modelo é o ΔE2000 médio nos pixels válidos, na escala da transferência (256 px, suavizados em 1 px, como na P8): acima de 4, só aviso. Pixel a pixel, até uma transferência perfeita dava 6,5 numa saída no formato do E9, pela textura redesenhada; a troca entrou na geração, com o ok do usuário;
      - a pele é o ângulo mediano no plano CbCr Rec. 709 dos pixels de pele: fora de 123° ± 10°, o matiz da pele gira até a borda mais próxima, com a máscara suavizada;
      - as altas luzes são os pixels com luma Rec. 709 ≥ 0,996 no resultado e não no original: acima de 1%, um ombro em L desce o joelho em passos de 0,01 até a fatia ficar ≤ 1%. A busca usa uma vista de até 512 px e só os pixels acima do joelho mínimo. Na geração, a definição prevista (algum canal ≥ 0,996) contava até 28% de cores saturadas fora do sRGB, que um ombro em L não resolve, e achatava as altas luzes de 12 looks; ela foi trocada com o ok do usuário.
@@ -647,8 +647,9 @@ classDiagram
   - o original nunca é aberto para escrita, e nenhum arquivo é sobrescrito;
   - `faithful` e `lut` nunca rodam sem o detector e o segmentador.
 - **Desempenho**, medido no QA num Mac com Apple Silicon:
-  - o `parametric` numa foto de 12 megapixels (4032 × 3024) termina em até 6 s;
-  - o `faithful` a partir de uma saída de 1200 px, com a P8, a P10 e a P11, termina em até 10 s, sem contar o tempo do MediaPipe;
+  - o `parametric` numa foto de 12 megapixels (4032 × 3024) termina em até 12 s, contando a abertura do Python e dos modelos;
+  - o `faithful` a partir de uma saída de 1200 px, com a P8, a P10 e a P11, termina em até 20 s, contando a abertura e o MediaPipe;
+  - as metas eram 6 s e 10 s e foram ajustadas ao medido sem carga (10,3 s e 17 s), com o ok do usuário em 2026-12-02;
   - numa foto de 48 megapixels (8064 × 6048), o pico de memória fica em até 3 GB;
   - o `glowly data validate` continua abaixo de 2 s.
 - **Segurança e privacidade:**

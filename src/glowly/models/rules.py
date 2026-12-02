@@ -145,7 +145,6 @@ class FinalThresholds(Frozen):
     blob_area: Share
     region_blob_share: Share
     face_nme: Positive
-    face_blendshape: Positive
     look_delta_e: Positive
     skin_tolerance_deg: Annotated[float, Field(gt=0.0, le=90.0)]
     clipped_level: Unit

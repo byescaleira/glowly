@@ -33,7 +33,6 @@ final:
   blob_area: 0.005
   region_blob_share: 0.05
   face_nme: 0.03
-  face_blendshape: 0.15
   look_delta_e: 4.0
   skin_tolerance_deg: 10.0
   clipped_level: 0.996
