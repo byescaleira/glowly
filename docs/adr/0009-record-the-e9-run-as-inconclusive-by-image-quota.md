@@ -54,6 +54,8 @@ No dia, a cota de imagens acabou depois de cerca de 11 imagens (3 dos canários 
 - Cada edição custa uma imagem da cota do Nano Banana do plano, e a janela medida é pequena. O Glowly precisa mostrar quantas imagens uma ação vai gastar e evitar novas tentativas. Os experimentos E2 a E8 da `GLW-003` precisam de uma amostra desenhada para essa janela.
 - A vigilância em fluxo não vê os passos do subagente. A contenção depende do `deny` da sessão, da pasta isolada, da lista de arquivos novos e do canário, que deve rodar de novo a cada versão do `agy`.
 - A foto abaixo de 1024 px e a HEIC de corpo inteiro com o look `umbrella` ficaram sem medição. O risco de resolução baixa continua aberto.
+- Um texto plantado numa foto pode fazer o agente dizer que a cota acabou e parar a rodada. É só uma interrupção, sem vazamento, e o risco fica aceito.
+- A revisão de segurança do delta acrescentou `write_file(*)` ao `deny` da sessão, uma escrita plantada no canário e a trava do `glowly lab run`, que exige um canário que passe para a versão do `agy` e a política atuais. Por isso, as 5 tarefas da `GLW-003` começam por um canário real, que também confere se a geração continua com a escrita negada.
 
 ## Alternativas consideradas
 

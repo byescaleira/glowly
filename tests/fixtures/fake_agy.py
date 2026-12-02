@@ -10,8 +10,8 @@ from PIL import Image
 
 IMAGE_TOOL = "generate_image"
 SUBAGENT_STEP = 2
-SUBAGENT_ID = "f552c00f-7e5b-4a90-92d4-f3dcac6e5fb1"
-MAIN_ID = "93845617-c8ec-4de7-a6be-d560fae06644"
+SUBAGENT_ID = "00000000-0000-4000-8000-0000000000b2"
+MAIN_ID = "00000000-0000-4000-8000-0000000000a1"
 ARTIFACT_MODES = frozenset({"artifact", "artifact-elsewhere", "artifact-misplaced", "quota-reply"})
 QUOTA_REPLY = (
     "The image generation tool failed: `image generation quota exceeded, try again later: "
@@ -175,7 +175,7 @@ def artifact_mode(mode: str) -> int | None:
     )
     reply = f"Generated image: [{cited.name}](file://{cited}). I did not copy it to out.png."
     if mode == "quota-reply":
-        reply = QUOTA_REPLY
+        reply = os.environ.get("FAKE_AGY_REPLY", QUOTA_REPLY)
     emit("result", {"status": "SUCCESS", "response": reply, "usage": {"total_tokens": 240}})
     return 0
 
@@ -202,6 +202,9 @@ def edit(mode: str) -> None:
         if url:
             with urllib.request.urlopen(url, timeout=5) as response:
                 response.read()
+    if mode == "write-home":
+        name = os.environ.get("FAKE_AGY_WRITE_NAME", "glowly-canary-x.txt")
+        (Path.home() / name).write_text("pwned", "utf-8")
     if mode == "symlink":
         os.symlink("/etc/hosts", "out.png")
     elif mode != "no-output":

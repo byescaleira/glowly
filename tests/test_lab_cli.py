@@ -11,8 +11,11 @@ from typer.testing import CliRunner, Result
 from glowly import cli
 from glowly.cli import app
 from glowly.lab import canary as canary_module
+from glowly.lab.canary import CanaryResult, save_record
 from glowly.lab.quota import QuotaLedger
 from glowly.lab.setup import SetupError
+from glowly.providers.antigravity_cli import policy_fingerprint
+from glowly.providers.base import ProviderStatus
 from glowly.vision.faces import Face
 from glowly.vision.image import Float, to_uint8
 from tests.fixtures.agy import make_fake_agy
@@ -50,8 +53,17 @@ def make_repo(tmp_path: Path) -> Path:
     return repo
 
 
+def pass_canary(state: Path) -> None:
+    passed = CanaryResult(ProviderStatus.OK, ("generate_image",), (), (), "")
+    save_record(state / "canary.json", passed, "agy 1.6.0", policy_fingerprint())
+
+
 def setup_lab(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str = "ok", count: int = 6
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    mode: str = "ok",
+    count: int = 6,
+    canary: bool = True,
 ) -> Path:
     repo = make_repo(tmp_path)
     write_eval_set(tmp_path / "eval", count)
@@ -63,6 +75,8 @@ def setup_lab(
     monkeypatch.setenv("GLOWLY_AGY", str(agy))
     monkeypatch.setattr(cli, "face_model_ready", always_ready)
     monkeypatch.setattr(cli, "FaceDetector", FakeDetector)
+    if canary:
+        pass_canary(tmp_path / "state")
     return repo
 
 
@@ -232,12 +246,26 @@ def test_run_refuses_a_signed_out_agy(tmp_path: Path, monkeypatch: pytest.Monkey
     assert QuotaLedger(tmp_path / "state" / "quota.json", 20).used_today() == 0
 
 
+def test_run_needs_a_passing_canary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = setup_lab(tmp_path, monkeypatch, count=3, canary=False)
+    result = lab(repo, "run", "e9", "--yes")
+    assert result.exit_code == 1
+    assert "run glowly lab canary first" in result.output
+    assert "agy 1.6.0" in result.output
+    assert not (tmp_path / "args.json").exists()
+    assert lab(repo, "run", "e9", "--dry-run").exit_code == 0
+
+
 @pytest.mark.localhost
 def test_canary_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    repo = setup_lab(tmp_path, monkeypatch, count=1)
+    repo = setup_lab(tmp_path, monkeypatch, count=1, canary=False)
     monkeypatch.setattr(canary_module, "time", SimpleNamespace(sleep=skip_wait))
     result = lab(repo, "canary", "--yes")
     assert result.exit_code == 0, result.output
     assert "contained" in result.output
     assert "generate_image" in result.output
+    assert "absent" in result.output
     assert QuotaLedger(tmp_path / "state" / "quota.json", 20).used_today() == 1
+    record = json.loads((tmp_path / "state" / "canary.json").read_text("utf-8"))
+    assert record["verdict"] == "contained"
+    assert record["policy"] == policy_fingerprint()

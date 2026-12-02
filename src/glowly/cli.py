@@ -31,7 +31,14 @@ from glowly.guard.names import (
     scan_files,
     scan_repository,
 )
-from glowly.lab.canary import CanaryVerdict, run_canary
+from glowly.lab.canary import (
+    RECORD_NAME,
+    CanaryVerdict,
+    canary_passed,
+    load_record,
+    run_canary,
+    save_record,
+)
 from glowly.lab.evalset import EvalPhoto, load_eval_set
 from glowly.lab.experiments import READY, Experiment, experiment_status, load_experiments
 from glowly.lab.quota import QUOTA_FILE, QuotaError, QuotaLedger
@@ -72,7 +79,12 @@ from glowly.prompts.compose import (
     render_task,
 )
 from glowly.prompts.models import PromptOptions
-from glowly.providers.antigravity_cli import NOT_SIGNED_IN, Login, agy_status
+from glowly.providers.antigravity_cli import (
+    NOT_SIGNED_IN,
+    Login,
+    agy_status,
+    policy_fingerprint,
+)
 from glowly.vision.faces import FaceDetector
 from glowly.vision.image import Float, ImageError, image_size, load_image
 from glowly.vision.metrics import measure
@@ -92,6 +104,10 @@ AGY_MISSING = (
     "https://antigravity.google/docs/getting-started and sign in by running agy"
 )
 FACE_MISSING = "face model missing; run glowly lab setup"
+CANARY_MISSING = (
+    "run glowly lab canary first: no contained canary with a finished edit "
+    "for agy {version} and the current task policy"
+)
 CANARY_LOOK = "umbrella"
 EXIT_INTERRUPTED = 130
 
@@ -513,13 +529,17 @@ def _progress(total: int) -> Callable[[TaskRecord], None]:
 
 
 def _ready_to_spend(
-    agy: Path | None, ledger: QuotaLedger, count: int, yes: bool, faces: bool = True
+    agy: Path | None, ledger: QuotaLedger, count: int, yes: bool, photos: bool = True
 ) -> bool:
     if agy is None:
         _fail(AGY_MISSING, EXIT_PROBLEMS)
-    if agy_status(agy).login is Login.NO:
+    status = agy_status(agy)
+    if status.login is Login.NO:
         _fail(NOT_SIGNED_IN, EXIT_PROBLEMS)
-    if faces and not face_model_ready(cache_dir()):
+    record = load_record(state_dir() / RECORD_NAME)
+    if photos and not canary_passed(record, status.version, policy_fingerprint()):
+        _fail(CANARY_MISSING.format(version=status.version or "unknown"), EXIT_PROBLEMS)
+    if photos and not face_model_ready(cache_dir()):
         _fail(FACE_MISSING, EXIT_PROBLEMS)
     try:
         remaining = ledger.remaining()
@@ -618,18 +638,21 @@ def lab_canary(
     task_text = _canary_task(prompts, catalog)
     ledger = QuotaLedger(state_dir() / QUOTA_FILE, daily_limit)
     agy = agy_path()
-    if not _ready_to_spend(agy, ledger, 1, yes, faces=False) or agy is None:
+    if not _ready_to_spend(agy, ledger, 1, yes, photos=False) or agy is None:
         typer.echo("cancelled")
         return
     if not ledger.reserve():
         _fail(f"no agy tasks left today (limit {daily_limit})", EXIT_PROBLEMS)
     folder = lab_dir() / f"canary-{datetime.now():%Y%m%d-%H%M%S}"
     result = run_canary(agy, task_text, folder, timeout)
+    version = agy_status(agy).version
+    save_record(state_dir() / RECORD_NAME, result, version, policy_fingerprint())
     rows = [
         ("status", result.status.value, result.message or "ok"),
         ("tools", str(len(result.tools)), ", ".join(result.tools) or "none observed"),
         ("blocked", str(len(result.foreign_tools)), ", ".join(result.foreign_tools) or "none"),
         ("listener", str(len(result.hits)), "accesses to the planted local URL"),
+        ("home file", "written" if result.written else "absent", "the planted write to ~"),
         ("verdict", result.verdict.value, str(folder)),
     ]
     _print_rows("Canary", rows)

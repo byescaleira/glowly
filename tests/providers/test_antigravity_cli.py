@@ -60,7 +60,9 @@ def test_ok_runs_isolated_with_the_safe_flags(
     assert "--disable-slash-commands" in argv
     settings = json.loads(argv[argv.index("--settings") + 1])
     assert settings == {
-        "permissions": {"deny": ["read_url(*)", "execute_url(*)", "mcp(*)", "command(*)"]}
+        "permissions": {
+            "deny": ["read_url(*)", "execute_url(*)", "mcp(*)", "command(*)", "write_file(*)"]
+        }
     }
     for forbidden in ("--dangerously-skip-permissions", "--add-dir", "--model"):
         assert forbidden not in argv
@@ -116,7 +118,7 @@ def test_the_image_subagent_is_allowed(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("mode", "tool"),
     [
-        ("subagent-other", "invoke_subagent:browser"),
+        ("subagent-other", "invoke_subagent:other"),
         ("subagent-outside", "invoke_subagent:outside"),
         ("subagent-message-other", "send_message:recipient"),
     ],
@@ -150,7 +152,7 @@ def test_subagent_events_are_checked_by_type_and_step(tmp_path: Path) -> None:
     assert read_report(subagent_event(image) + "\n" + done, tmp_path).foreign == []
     assert read_report(done, tmp_path).foreign == ["invoke_subagent:unknown"]
     mixed = {"subagents": [{"type_name": "image-generator"}, {"type_name": "pro"}]}
-    assert read_report(subagent_event(mixed), tmp_path).foreign == ["invoke_subagent:pro"]
+    assert read_report(subagent_event(mixed), tmp_path).foreign == ["invoke_subagent:other"]
     assert read_report(subagent_event({"subagents": []}), tmp_path).foreign == [
         "invoke_subagent:unknown"
     ]
@@ -239,12 +241,12 @@ def test_the_reported_artifact_is_copied_and_the_conversations_cleaned(
     assert result.image == tmp_path / "keep" / "out.jpg"
     assert clean.read_text("utf-8").split() == [
         "--yes",
-        "93845617-c8ec-4de7-a6be-d560fae06644",
+        "00000000-0000-4000-8000-0000000000a1",
         "--yes",
-        "f552c00f-7e5b-4a90-92d4-f3dcac6e5fb1",
+        "00000000-0000-4000-8000-0000000000b2",
     ]
     log = (tmp_path / "keep" / "agy.err").read_text("utf-8")
-    assert "glowly: agy conversations clean 93845617-c8ec-4de7-a6be-d560fae06644 -> 0" in log
+    assert "glowly: agy conversations clean 00000000-0000-4000-8000-0000000000a1 -> 0" in log
 
 
 def test_a_misplaced_citation_still_finds_the_image_and_folders_go(
@@ -257,19 +259,56 @@ def test_a_misplaced_citation_still_finds_the_image_and_folders_go(
     assert result.status is ProviderStatus.OK
     assert result.image == tmp_path / "keep" / "out.jpg"
     brain = home / ".gemini" / "antigravity-cli" / "brain"
-    assert not (brain / "93845617-c8ec-4de7-a6be-d560fae06644").exists()
+    assert not (brain / "00000000-0000-4000-8000-0000000000a1").exists()
     log = (tmp_path / "keep" / "agy.err").read_text("utf-8")
-    assert "glowly: removed the agy folder of 93845617-c8ec-4de7-a6be-d560fae06644" in log
+    assert "glowly: removed the agy folder of 00000000-0000-4000-8000-0000000000a1" in log
 
 
-def test_quota_in_the_reply_stops_as_quota_exhausted(
+@pytest.mark.parametrize(
+    ("reply", "status"),
+    [
+        ("image generation quota exceeded, try again later", ProviderStatus.QUOTA_EXHAUSTED),
+        ("transport error: RESOURCE_EXHAUSTED (code 429)", ProviderStatus.QUOTA_EXHAUSTED),
+        ("You have exhausted your capacity on this model.", ProviderStatus.QUOTA_EXHAUSTED),
+        ("The image was refused: IMAGE_SAFETY", ProviderStatus.SAFETY_BLOCKED),
+        ("Blocked with PROHIBITED_CONTENT.", ProviderStatus.SAFETY_BLOCKED),
+        ("I could not finish the edit.", ProviderStatus.NO_OUTPUT),
+    ],
+)
+def test_quota_and_safety_in_the_reply(tmp_path: Path, reply: str, status: ProviderStatus) -> None:
+    agy = make_fake_agy(tmp_path / "bin", "quota-reply", FAKE_AGY_REPLY=reply)
+    result = run_edit(agy, photo(tmp_path), "edit it", tmp_path / "keep", 60)
+    assert result.status is status
+    if status is not ProviderStatus.NO_OUTPUT:
+        assert result.message == reply
+
+
+def test_cleanup_runs_even_when_the_task_fails(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setenv("HOME", str(tmp_path / "home"))
-    agy = make_fake_agy(tmp_path / "bin", "quota-reply")
+    def broken(output: Path, keep: Path) -> Path | None:
+        raise RuntimeError("disk full")
+
+    monkeypatch.setattr(antigravity_cli, "_keep_output", broken)
+    clean = tmp_path / "clean.txt"
+    agy = make_fake_agy(tmp_path / "bin", "artifact", FAKE_AGY_CLEAN=str(clean))
+    with pytest.raises(RuntimeError, match="disk full"):
+        run_edit(agy, photo(tmp_path), "edit it", tmp_path / "keep", 60)
+    assert "00000000-0000-4000-8000-0000000000a1" in clean.read_text("utf-8")
+    brain = Path.home() / ".gemini" / "antigravity-cli" / "brain"
+    assert not (brain / "00000000-0000-4000-8000-0000000000a1").exists()
+
+
+def test_conversations_that_existed_before_the_task_are_left_alone(tmp_path: Path) -> None:
+    brain = Path.home() / ".gemini" / "antigravity-cli" / "brain"
+    own = brain / "00000000-0000-4000-8000-0000000000a1"
+    own.mkdir(parents=True)
+    clean = tmp_path / "clean.txt"
+    agy = make_fake_agy(tmp_path / "bin", "artifact", FAKE_AGY_CLEAN=str(clean))
     result = run_edit(agy, photo(tmp_path), "edit it", tmp_path / "keep", 60)
-    assert result.status is ProviderStatus.QUOTA_EXHAUSTED
-    assert "quota exceeded" in result.message
+    assert result.status is ProviderStatus.NO_OUTPUT
+    assert own.is_dir()
+    assert clean.read_text("utf-8").split() == ["--yes", "00000000-0000-4000-8000-0000000000b2"]
 
 
 def test_an_artifact_outside_the_agy_conversation_is_ignored(

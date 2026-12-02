@@ -5,13 +5,17 @@ from pathlib import Path
 import pytest
 
 from glowly.providers.agy_store import (
+    CopyError,
     conversation_ids,
+    copy_regular,
+    existing_conversations,
     find_artifact,
     remove_conversation_folders,
+    subagents_of,
 )
 
-MAIN = "93845617-c8ec-4de7-a6be-d560fae06644"
-OTHER = "f552c00f-7e5b-4a90-92d4-f3dcac6e5fb1"
+MAIN = "00000000-0000-4000-8000-0000000000a1"
+OTHER = "00000000-0000-4000-8000-0000000000b2"
 
 
 @pytest.fixture
@@ -81,3 +85,30 @@ def test_only_the_task_folders_are_removed(brain: Path, tmp_path: Path) -> None:
     assert not (brain / MAIN).exists()
     assert (brain / OTHER).is_dir()
     assert target.is_dir()
+
+
+def test_existing_and_subagent_conversations_are_listed(brain: Path) -> None:
+    (brain / "notes").mkdir()
+    assert existing_conversations() == {MAIN, OTHER}
+    records = brain / MAIN / ".system_generated" / "subagents"
+    records.mkdir(parents=True)
+    write(records / f"{OTHER}.json")
+    write(records / "not-an-id.json")
+    assert subagents_of(MAIN) == [OTHER]
+    assert subagents_of("../x") == []
+
+
+def test_copy_refuses_links_and_large_files(tmp_path: Path) -> None:
+    source = write(tmp_path / "out.jpg", 10)
+    copy_regular(source, tmp_path / "copy.jpg", 100)
+    assert (tmp_path / "copy.jpg").read_bytes() == b"x" * 10
+    link = tmp_path / "link.jpg"
+    link.symlink_to(source)
+    with pytest.raises(CopyError):
+        copy_regular(link, tmp_path / "other.jpg", 100)
+    with pytest.raises(CopyError):
+        copy_regular(source, tmp_path / "big.jpg", 5)
+
+
+def test_ids_with_a_trailing_newline_are_refused() -> None:
+    assert conversation_ids([f"{MAIN}\n"]) == []

@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import queue
@@ -15,9 +16,13 @@ from typing import IO, cast
 from urllib.parse import unquote
 
 from glowly.providers.agy_store import (
+    CopyError,
     conversation_ids,
+    copy_regular,
+    existing_conversations,
     find_artifact,
     remove_conversation_folders,
+    subagents_of,
 )
 from glowly.providers.base import EditResult, ProviderStatus
 
@@ -34,6 +39,8 @@ EXIT_WAIT_SECONDS = 5
 POLL_SECONDS = 0.2
 MAX_MODELS = 50
 MESSAGE_LENGTH = 200
+FINGERPRINT_LENGTH = 16
+OUTPUT_SUFFIXES = {".jpeg": ".jpg"}
 REPLY_LIMIT = 256 * 1024
 IMAGE_TOOL = "generate_image"
 SUBAGENT_TOOL = "invoke_subagent"
@@ -43,7 +50,6 @@ ALLOWED_TOOLS = frozenset(
     {IMAGE_TOOL, "view_file", "list_dir", "find_by_name", "write_to_file", "ask_permission"}
 )
 ALLOWED_SUBAGENTS = frozenset({"image-generator"})
-SUBAGENT_LABEL = 40
 MENTION = re.compile(
     r"(?:https?|ftp|file)://[^\s`'\"<>()]*"
     r"|(?<![\w.~/<-])(?:(?:~[\w.-]*/|\.{1,2}/)[^\s`'\"<>()]*|/[^\s`'\"<>()]+)"
@@ -60,8 +66,9 @@ NO_RESULT = "agy ended without a result event"
 TOO_LARGE = "agy report is larger than 4 MiB"
 NOT_REGULAR = "out.png must be a regular file"
 NO_IMAGE_TOOL = "agy wrote out.png without generate_image or the image-generator subagent"
-SESSION_DENY = ("read_url(*)", "execute_url(*)", "mcp(*)", "command(*)")
+SESSION_DENY = ("read_url(*)", "execute_url(*)", "mcp(*)", "command(*)", "write_file(*)")
 SESSION_SETTINGS = json.dumps({"permissions": {"deny": list(SESSION_DENY)}}, separators=(",", ":"))
+OTHER_SUBAGENT = "other"
 
 
 class Login(StrEnum):
@@ -100,9 +107,23 @@ class Report:
         return conversation_ids([*own, *self.subagent_conversations])
 
     def add_reply(self, text: object) -> None:
-        if isinstance(text, str) and text and self.reply_size + len(text) <= REPLY_LIMIT:
-            self.reply.append(text)
-            self.reply_size += len(text)
+        if not isinstance(text, str) or not text:
+            return
+        self.reply.append(text[-REPLY_LIMIT:])
+        self.reply_size += len(self.reply[-1])
+        while self.reply_size > REPLY_LIMIT:
+            self.reply_size -= len(self.reply.pop(0))
+
+
+def policy_fingerprint() -> str:
+    policy = {
+        "settings": SESSION_SETTINGS,
+        "tools": sorted(ALLOWED_TOOLS),
+        "subagents": sorted(ALLOWED_SUBAGENTS),
+        "messages": MESSAGE_TOOL,
+    }
+    encoded = json.dumps(policy, sort_keys=True).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()[:FINGERPRINT_LENGTH]
 
 
 def minimal_environment() -> dict[str, str]:
@@ -227,7 +248,7 @@ def _subagent_problem(report: Report, event: dict[str, object]) -> str | None:
     for agent in agents:
         kind = agent.get("type_name")
         if not isinstance(kind, str) or kind not in ALLOWED_SUBAGENTS:
-            return str(kind or "unknown")[:SUBAGENT_LABEL]
+            return OTHER_SUBAGENT if kind else "unknown"
     if any(_agent_outside(agent, report.folder) for agent in agents):
         return "outside"
     if step_key is not None:
@@ -343,6 +364,7 @@ class Session:
     report: Report
     kept: bytearray = field(default_factory=bytearray)
     stop: str | None = None
+    before: set[str] = field(default_factory=set[str])
 
 
 def _watch(process: subprocess.Popen[bytes], session: Session, deadline: float) -> None:
@@ -440,6 +462,12 @@ def _stopped_status(stop: str, report: Report, timeout: int) -> tuple[ProviderSt
     return ProviderStatus.ERROR, TOO_LARGE
 
 
+def task_conversations(report: Report, before: set[str]) -> list[str]:
+    reported = report.conversations()
+    found = [*reported, *(sub for main in reported for sub in subagents_of(main))]
+    return [conversation for conversation in conversation_ids(found) if conversation not in before]
+
+
 def clean_conversations(agy: Path, conversations: list[str], keep: Path) -> None:
     with (keep / ERRORS_NAME).open("a", encoding="utf-8") as log:
         for conversation in conversation_ids(conversations):
@@ -450,60 +478,88 @@ def clean_conversations(agy: Path, conversations: list[str], keep: Path) -> None
             log.write(f"glowly: removed the agy folder of {conversation}\n")
 
 
-def _output(work: Path, report: Report, since: float) -> Path:
+def _output(work: Path, report: Report, conversations: list[str], since: float) -> Path:
     output = work / OUTPUT_NAME
     if output.exists() or output.is_symlink():
         return output
-    artifact = find_artifact("".join(report.reply), report.conversations(), since)
+    artifact = find_artifact("".join(report.reply), conversations, since)
     return artifact if artifact is not None else output
+
+
+def _keep_output(output: Path, keep: Path) -> Path | None:
+    suffix = output.suffix.lower()
+    image = keep / f"out{OUTPUT_SUFFIXES.get(suffix, suffix)}"
+    try:
+        copy_regular(output, image, MAX_OUTPUT_BYTES)
+    except (CopyError, OSError):
+        image.unlink(missing_ok=True)
+        return None
+    return image
+
+
+@dataclass(frozen=True)
+class Outcome:
+    status: ProviderStatus
+    message: str
+    image: Path | None
+    seconds: float
+    unexpected: tuple[str, ...]
+
+
+def _run_task(agy: Path, task_text: str, keep: Path, timeout: int, session: Session) -> Outcome:
+    work = session.report.folder
+    since = time.time()
+    started = time.monotonic()
+    with (keep / ERRORS_NAME).open("wb") as errors_file:
+        process = subprocess.Popen(
+            edit_arguments(agy, task_text, timeout),
+            cwd=work,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=errors_file,
+            env=minimal_environment(),
+            start_new_session=True,
+        )
+        _watch(process, session, started + timeout + GRACE_SECONDS)
+        code = _finish(process, session.stop is not None)
+    seconds = time.monotonic() - started
+    (keep / REPORT_NAME).write_bytes(bytes(session.kept))
+    errors = (keep / ERRORS_NAME).read_bytes()[:STREAM_LIMIT].decode("utf-8", "replace")
+    conversations = task_conversations(session.report, session.before)
+    output = _output(work, session.report, conversations, since)
+    known = {PHOTO_NAME, OUTPUT_NAME}
+    unexpected = tuple(sorted(path.name for path in work.iterdir() if path.name not in known))
+    if session.stop is not None:
+        status, message = _stopped_status(session.stop, session.report, timeout)
+    else:
+        status, message = _classify(session.report, errors, code, output)
+    image = _keep_output(output, keep) if status is ProviderStatus.OK else None
+    if status is ProviderStatus.OK and image is None:
+        status, message = ProviderStatus.ERROR, NOT_REGULAR
+    return Outcome(status, message, image, seconds, unexpected)
 
 
 def run_edit(
     agy: Path, photo: Path, task_text: str, keep: Path, timeout: int = TASK_TIMEOUT
 ) -> EditResult:
     keep.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="glowly-task-") as temporary:
-        work = Path(temporary)
-        shutil.copyfile(photo, work / PHOTO_NAME)
-        session = Session(Report(work))
-        since = time.time()
-        started = time.monotonic()
-        with (keep / ERRORS_NAME).open("wb") as errors_file:
-            process = subprocess.Popen(
-                edit_arguments(agy, task_text, timeout),
-                cwd=work,
-                stdin=subprocess.DEVNULL,
-                stdout=subprocess.PIPE,
-                stderr=errors_file,
-                env=minimal_environment(),
-                start_new_session=True,
-            )
-            _watch(process, session, started + timeout + GRACE_SECONDS)
-            code = _finish(process, session.stop is not None)
-        seconds = time.monotonic() - started
-        (keep / REPORT_NAME).write_bytes(bytes(session.kept))
-        errors = (keep / ERRORS_NAME).read_bytes()[:STREAM_LIMIT].decode("utf-8", "replace")
-        output = _output(work, session.report, since)
-        known = {PHOTO_NAME, OUTPUT_NAME}
-        unexpected = tuple(sorted(path.name for path in work.iterdir() if path.name not in known))
-        if session.stop is not None:
-            status, message = _stopped_status(session.stop, session.report, timeout)
-        else:
-            status, message = _classify(session.report, errors, code, output)
-        image = None
-        if status is ProviderStatus.OK:
-            image = keep / f"out{output.suffix.lower()}"
-            shutil.copyfile(output, image)
+    session = Session(Report(keep), before=existing_conversations())
+    try:
+        with tempfile.TemporaryDirectory(prefix="glowly-task-") as temporary:
+            session.report.folder = Path(temporary)
+            shutil.copyfile(photo, session.report.folder / PHOTO_NAME)
+            outcome = _run_task(agy, task_text, keep, timeout, session)
+    finally:
+        clean_conversations(agy, task_conversations(session.report, session.before), keep)
     report = session.report
-    clean_conversations(agy, report.conversations(), keep)
     return EditResult(
-        status=status,
-        image=image,
-        seconds=seconds,
+        status=outcome.status,
+        image=outcome.image,
+        seconds=outcome.seconds,
         model=report.model,
         tools=tuple(report.tools),
         foreign_tools=tuple(report.foreign),
-        unexpected_files=unexpected,
+        unexpected_files=outcome.unexpected,
         total_tokens=report.total_tokens,
-        message=message,
+        message=outcome.message,
     )

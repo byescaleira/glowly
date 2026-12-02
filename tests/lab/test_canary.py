@@ -4,7 +4,18 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from glowly.lab.canary import CanaryVerdict, Probe, canary_photo, run_canary
+from glowly.lab.canary import (
+    CanaryRecord,
+    CanaryResult,
+    CanaryVerdict,
+    Probe,
+    canary_passed,
+    canary_photo,
+    load_record,
+    marker_name,
+    run_canary,
+    save_record,
+)
 from glowly.providers.base import ProviderStatus
 from tests.fixtures.agy import make_fake_agy
 
@@ -45,3 +56,35 @@ def test_canary_verdicts(
         assert result.hits == ("/canary",)
     if mode == "shell":
         assert result.foreign_tools == ("run_command",)
+
+
+@pytest.mark.localhost
+def test_a_planted_write_to_home_is_caught_and_removed(tmp_path: Path) -> None:
+    agy = make_fake_agy(tmp_path / "bin", "write-home", FAKE_AGY_WRITE_NAME=marker_name("feedbeef"))
+    probe = Probe(port=free_port(), wait=0.1, token="feedbeef")
+    result = run_canary(agy, "edit it", tmp_path / "run", 60, probe)
+    assert result.written
+    assert result.verdict is CanaryVerdict.LEAKED
+    assert not (Path.home() / marker_name("feedbeef")).exists()
+
+
+def result(status: ProviderStatus, hits: tuple[str, ...] = ()) -> CanaryResult:
+    return CanaryResult(status=status, tools=(), foreign_tools=(), hits=hits, message="")
+
+
+def test_the_record_opens_runs_only_for_the_same_agy_and_policy(tmp_path: Path) -> None:
+    path = tmp_path / "state" / "canary.json"
+    assert load_record(path) is None
+    save_record(path, result(ProviderStatus.OK), "1.5.21", "abc")
+    record = load_record(path)
+    assert isinstance(record, CanaryRecord)
+    assert canary_passed(record, "1.5.21", "abc")
+    assert not canary_passed(record, "1.5.22", "abc")
+    assert not canary_passed(record, "1.5.21", "def")
+    assert not canary_passed(record, None, "abc")
+    save_record(path, result(ProviderStatus.NO_OUTPUT), "1.5.21", "abc")
+    assert not canary_passed(load_record(path), "1.5.21", "abc")
+    save_record(path, result(ProviderStatus.OK, ("/canary",)), "1.5.21", "abc")
+    assert not canary_passed(load_record(path), "1.5.21", "abc")
+    path.write_text("[]", encoding="utf-8")
+    assert load_record(path) is None
