@@ -35,7 +35,7 @@ def _catalog() -> Catalog:
 
 def test_catalog_has_the_twelve_core_and_twenty_beta_looks() -> None:
     catalog = _catalog()
-    assert catalog.data_version == "0.2.0"
+    assert catalog.data_version == "0.3.0"
     assert len(catalog.looks) == 32
     core = [look.codename for look in catalog.looks if look.status is LookStatus.CORE]
     beta = [look for look in catalog.looks if look.status is LookStatus.BETA]

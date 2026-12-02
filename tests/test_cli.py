@@ -29,6 +29,8 @@ def make_data(root: Path, looks: list[dict[str, object]], hashes: list[str] | No
     (data_dir / "VERSION").write_text("0.1.0\n", encoding="utf-8")
     shutil.copy(DATA / "rules" / "forbidden-phrases.yaml", data_dir / "rules")
     shutil.copy(DATA / "rules" / "preservation.yaml", data_dir / "rules")
+    for name in ("engine.yaml", "qc.yaml", "retry.yaml"):
+        shutil.copy(DATA / "rules" / name, data_dir / "rules")
     shutil.copytree(DATA / "prompts", data_dir / "prompts")
     for index, look in enumerate(looks):
         name = str(look.pop("_file", f"{look['codename']}.yaml"))
@@ -45,13 +47,13 @@ def make_data(root: Path, looks: list[dict[str, object]], hashes: list[str] | No
 def test_version() -> None:
     result = invoke("--version")
     assert result.exit_code == 0
-    assert result.output == "glowly 0.2.0\n"
+    assert result.output == "glowly 0.3.0\n"
 
 
 def test_validate_real_catalog() -> None:
     result = invoke("--data-dir", str(DATA), "data", "validate")
     assert result.exit_code == 0
-    assert result.output.strip().endswith("32 looks valid, data 0.2.0")
+    assert result.output.strip().endswith("32 looks valid, data 0.3.0")
 
 
 def test_validate_reports_the_range(tmp_path: Path) -> None:

@@ -12,13 +12,13 @@ O `glowly lab` mede, com fotos reais, como a ferramenta de imagem do Antigravity
    - um grupo;
    - um perfil ou rosto pequeno;
    - uma foto abaixo de 1024 px no lado maior.
-3. **O modelo de rosto**, baixado uma vez, com confirmação, por `glowly lab setup`: o arquivo `face_landmarker.task` (3,8 MB, Apache-2.0) do repositório oficial do MediaPipe no Hugging Face, conferido pelo SHA-256 fixado no código.
+3. **Os modelos de visão**, baixados uma vez, com uma confirmação só, por `glowly lab setup`: o `face_landmarker.task` (3,8 MB) e o `selfie_multiclass_256x256.tflite` (16,4 MB), os dois Apache-2.0, do MediaPipe no Hugging Face, conferidos pelos SHA-256 fixados no código. O segundo separa cabelo, pele e roupa para a checagem do `glowly edit`.
 
 ## Passo a passo
 
 ```text
 uv run glowly lab preflight      confere o agy, as fotos, o modelo e a cota de hoje, sem gastar cota
-uv run glowly lab setup          baixa o modelo de rosto (pergunta antes)
+uv run glowly lab setup          baixa os modelos de rosto e de segmentação (pergunta antes)
 uv run glowly lab canary         prova, com uma foto sem pessoa, que o agy não vaza dado (1 tarefa)
 uv run glowly lab list           mostra os experimentos e se podem rodar
 uv run glowly lab run e9 --dry-run   prepara as 12 tarefas sem chamar o agy

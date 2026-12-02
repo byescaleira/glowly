@@ -36,3 +36,23 @@ class FaceLandmarker:
     def create_from_options(cls, options: FaceLandmarkerOptions) -> FaceLandmarker: ...
     def detect(self, image: Image) -> FaceLandmarkerResult: ...
     def close(self) -> None: ...
+
+class ImageSegmenterResult:
+    confidence_masks: list[Image] | None
+    category_mask: Image | None
+
+class ImageSegmenterOptions:
+    def __init__(
+        self,
+        base_options: BaseOptions,
+        *,
+        running_mode: RunningMode = ...,
+        output_confidence_masks: bool = True,
+        output_category_mask: bool = False,
+    ) -> None: ...
+
+class ImageSegmenter:
+    @classmethod
+    def create_from_options(cls, options: ImageSegmenterOptions) -> ImageSegmenter: ...
+    def segment(self, image: Image) -> ImageSegmenterResult: ...
+    def close(self) -> None: ...

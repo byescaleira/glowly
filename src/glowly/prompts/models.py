@@ -4,6 +4,7 @@ from typing import Annotated, Self
 
 from pydantic import Field, StringConstraints, model_validator
 
+from glowly.models.enums import Region
 from glowly.models.look import MULTILINE_TEXT_PATTERN, PLAIN_TEXT_PATTERN, Frozen
 
 Line = Annotated[str, StringConstraints(min_length=1, max_length=600, pattern=PLAIN_TEXT_PATTERN)]
@@ -48,12 +49,20 @@ class EditPrompt(Frozen):
     output: Line
     reminder: Line
     degrees: dict[Degree, Line]
+    correction: Line | None = None
+    reframe: Line | None = None
+    objects: Line | None = None
+    regions: dict[Region, Line] = Field(default_factory=dict[Region, Line])
 
     @model_validator(mode="after")
     def _check(self) -> Self:
         _require_fields(self.look, {"look", "degree"}, "look")
         if set(self.degrees) != set(Degree):
             raise ValueError("degrees must define subtle, moderate and strong")
+        if self.correction is not None:
+            _require_fields(self.correction, {"failures"}, "correction")
+            if set(self.regions) != set(Region):
+                raise ValueError("regions must define face, hair, clothes and body")
         return self
 
 
@@ -77,3 +86,5 @@ class PromptOptions(Frozen):
     vocabulary: Vocabulary = Vocabulary.DESCRIPTIVE
     degree: Degree = Degree.MODERATE
     aspect_hint: bool = True
+    reframe: bool = False
+    correction: Line | None = None

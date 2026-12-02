@@ -3,12 +3,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from string import Template
 
-from pydantic import BaseModel, ValidationError
-
-from glowly.catalog.issues import ValidationIssue, issues_from_validation_error
-from glowly.catalog.loader import read_yaml
+from glowly.catalog.issues import ValidationIssue
+from glowly.catalog.loader import load_model
 from glowly.catalog.rules import first_forbidden_phrase, load_forbidden_phrases
 from glowly.guard.names import scan_text
+from glowly.models.enums import Region
 from glowly.models.look import Look, LookSpec
 from glowly.prompts.models import (
     AgyTask,
@@ -37,23 +36,10 @@ class Prompts:
     phrases: list[list[str]]
 
 
-def _load[M: BaseModel](path: Path, model: type[M]) -> tuple[M | None, list[ValidationIssue]]:
-    if not path.is_file():
-        name = path.name
-        return None, [ValidationIssue(path, "<file>", f"{name} is missing", "restore it from git")]
-    raw, issues = read_yaml(path)
-    if issues:
-        return None, issues
-    try:
-        return model.model_validate(raw), []
-    except ValidationError as error:
-        return None, issues_from_validation_error(path, error, model)
-
-
 def load_prompts(data_dir: Path) -> tuple[Prompts | None, list[ValidationIssue]]:
-    edit, edit_issues = _load(data_dir / EDIT_FILE, EditPrompt)
-    keep, keep_issues = _load(data_dir / PRESERVATION_FILE, Preservation)
-    task, task_issues = _load(data_dir / TASK_FILE, AgyTask)
+    edit, edit_issues = load_model(data_dir / EDIT_FILE, EditPrompt)
+    keep, keep_issues = load_model(data_dir / PRESERVATION_FILE, Preservation)
+    task, task_issues = load_model(data_dir / TASK_FILE, AgyTask)
     phrases, phrase_issues = load_forbidden_phrases(data_dir)
     issues = sorted(edit_issues + keep_issues + task_issues + phrase_issues)
     if edit is None or keep is None or task is None or issues:
@@ -74,6 +60,15 @@ def prompt_texts(prompts: Prompts, data_dir: Path) -> list[tuple[Path, str, str]
     ]
     texts.extend(
         (data_dir / EDIT_FILE, f"degrees.{degree}", text) for degree, text in edit.degrees.items()
+    )
+    optional = (
+        ("correction", edit.correction),
+        ("reframe", edit.reframe),
+        ("objects", edit.objects),
+    )
+    texts.extend((data_dir / EDIT_FILE, field, text) for field, text in optional if text)
+    texts.extend(
+        (data_dir / EDIT_FILE, f"regions.{region}", text) for region, text in edit.regions.items()
     )
     texts.extend(
         (data_dir / PRESERVATION_FILE, f"keep.{index}", text)
@@ -129,7 +124,10 @@ def look_text(look: Look, vocabulary: Vocabulary) -> str:
 
 
 def compose_prompt(
-    prompts: Prompts, look: Look, options: PromptOptions, style_images: int = 0
+    prompts: Prompts,
+    look: Look,
+    options: PromptOptions,
+    style_images: int = 0,
 ) -> str:
     text = look_text(look, options.vocabulary)
     phrase = first_forbidden_phrase(text, prompts.phrases)
@@ -146,10 +144,14 @@ def compose_prompt(
     if options.position is not Position.END:
         layers.append(("preservation", preservation))
     layers.extend([("look", layer_look), ("output", edit.output)])
+    if options.reframe and edit.reframe:
+        layers.append(("reframe", edit.reframe))
     if options.position is Position.END:
         layers.append(("preservation", preservation))
     if options.position is Position.BOTH:
         layers.append(("reminder", edit.reminder))
+    if options.correction:
+        layers.append(("correction", options.correction))
     if options.format is PromptFormat.JSON:
         return json.dumps(dict(layers), ensure_ascii=False)
     return "\n".join(text for _, text in layers)
@@ -160,3 +162,21 @@ def render_task(task: AgyTask, prompt: str, aspect_hint: bool) -> str:
         prompt=prompt, aspect=task.aspect if aspect_hint else ""
     )
     return "\n".join(line for line in text.splitlines() if line.strip())
+
+
+def _listed(items: list[str]) -> str:
+    if len(items) <= 1:
+        return "".join(items)
+    return ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def correction_text(edit: EditPrompt, regions: list[Region], objects: bool) -> str | None:
+    parts: list[str] = []
+    named = [
+        edit.regions[region] for region in Region if region in regions and region in edit.regions
+    ]
+    if named and edit.correction:
+        parts.append(Template(edit.correction).substitute(failures=_listed(named)))
+    if objects and edit.objects:
+        parts.append(edit.objects)
+    return " ".join(parts) or None

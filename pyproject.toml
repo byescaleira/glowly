@@ -1,6 +1,6 @@
 [project]
 name = "glowly"
-version = "0.2.0"
+version = "0.3.0"
 description = "Relight, never retouch. An MCP server that regrades photos in a new light and hands back the same person."
 readme = "README.md"
 license = "Apache-2.0"
@@ -61,6 +61,7 @@ select = ["E", "F", "I", "UP", "B", "SIM", "RUF", "PL"]
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["PLR2004"]
 "src/glowly/vision/faces.py" = ["PLC0415"]
+"src/glowly/vision/segmentation.py" = ["PLC0415"]
 "src/glowly/cli.py" = ["PLR0913", "PLR0917"]
 
 [tool.pyright]

@@ -1,0 +1,51 @@
+{
+  "$defs": {
+    "Mode": {
+      "enum": [
+        "parametric",
+        "faithful",
+        "lut"
+      ],
+      "title": "Mode",
+      "type": "string"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/byescaleira/glowly/main/data/schema/retry.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "degree_steps_down": {
+      "maximum": 2,
+      "minimum": 0,
+      "title": "Degree Steps Down",
+      "type": "integer"
+    },
+    "fallback": {
+      "items": {
+        "$ref": "#/$defs/Mode"
+      },
+      "title": "Fallback",
+      "type": "array"
+    },
+    "max_attempts": {
+      "maximum": 3,
+      "minimum": 1,
+      "title": "Max Attempts",
+      "type": "integer"
+    },
+    "repeat_on_error": {
+      "maximum": 2,
+      "minimum": 0,
+      "title": "Repeat On Error",
+      "type": "integer"
+    }
+  },
+  "required": [
+    "max_attempts",
+    "repeat_on_error",
+    "degree_steps_down",
+    "fallback"
+  ],
+  "title": "Glowly retry rules",
+  "type": "object"
+}

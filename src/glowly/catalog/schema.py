@@ -4,6 +4,7 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from glowly.models.look import Look
+from glowly.models.rules import EngineRules, QcRules, RetryRules
 from glowly.prompts.models import AgyTask, EditPrompt, Preservation
 
 SCHEMA_DIR = Path("schema")
@@ -15,6 +16,9 @@ SCHEMAS: dict[str, tuple[type[BaseModel], str]] = {
     "edit-prompt": (EditPrompt, "Glowly edit prompt"),
     "agy-task": (AgyTask, "Glowly Antigravity task"),
     "preservation": (Preservation, "Glowly preservation rules"),
+    "engine": (EngineRules, "Glowly engine rules"),
+    "qc": (QcRules, "Glowly quality check thresholds"),
+    "retry": (RetryRules, "Glowly retry rules"),
 }
 
 

@@ -1,8 +1,8 @@
 # 0002. Transferir luz e cor para o original em vez de entregar o pixel do modelo
 
-- **Estado:** Proposto
+- **Estado:** Aceito
 - **Data:** 2026-12-01
-- **Mudança:** nenhuma (aplicada a partir de `GLW-003`)
+- **Mudança:** [`GLW-003`](../../spdd/prompt/GLW-003-202612020907-[Feat]-color-engine-and-checks.md)
 
 ## Contexto
 

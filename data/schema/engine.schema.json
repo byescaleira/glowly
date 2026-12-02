@@ -1,0 +1,399 @@
+{
+  "$defs": {
+    "BalanceRules": {
+      "additionalProperties": false,
+      "properties": {
+        "highlights_above": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Highlights Above",
+          "type": "number"
+        },
+        "max_strength": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Max Strength",
+          "type": "number"
+        },
+        "ramp": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Ramp",
+          "type": "number"
+        },
+        "shadows_below": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Shadows Below",
+          "type": "number"
+        }
+      },
+      "required": [
+        "shadows_below",
+        "highlights_above",
+        "ramp",
+        "max_strength"
+      ],
+      "title": "BalanceRules",
+      "type": "object"
+    },
+    "Band": {
+      "enum": [
+        "red",
+        "orange",
+        "yellow",
+        "green",
+        "aqua",
+        "blue",
+        "purple",
+        "magenta"
+      ],
+      "title": "Band",
+      "type": "string"
+    },
+    "ColorRules": {
+      "additionalProperties": false,
+      "properties": {
+        "band_chroma": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Band Chroma",
+          "type": "number"
+        },
+        "band_half_width": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 90.0,
+          "title": "Band Half Width",
+          "type": "number"
+        },
+        "band_hues": {
+          "additionalProperties": {
+            "maximum": 360.0,
+            "minimum": 0.0,
+            "type": "number"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/Band"
+          },
+          "title": "Band Hues",
+          "type": "object"
+        },
+        "max_chroma_gain": {
+          "maximum": 4.0,
+          "minimum": 1.0,
+          "title": "Max Chroma Gain",
+          "type": "number"
+        },
+        "skin_feather": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Skin Feather",
+          "type": "number"
+        },
+        "skin_line_deg": {
+          "maximum": 360.0,
+          "minimum": 0.0,
+          "title": "Skin Line Deg",
+          "type": "number"
+        }
+      },
+      "required": [
+        "band_hues",
+        "band_half_width",
+        "band_chroma",
+        "max_chroma_gain",
+        "skin_line_deg",
+        "skin_feather"
+      ],
+      "title": "ColorRules",
+      "type": "object"
+    },
+    "LutRules": {
+      "additionalProperties": false,
+      "properties": {
+        "cdl_power_max": {
+          "exclusiveMinimum": 0.0,
+          "title": "Cdl Power Max",
+          "type": "number"
+        },
+        "cdl_power_min": {
+          "exclusiveMinimum": 0.0,
+          "title": "Cdl Power Min",
+          "type": "number"
+        },
+        "cdl_power_step": {
+          "exclusiveMinimum": 0.0,
+          "title": "Cdl Power Step",
+          "type": "number"
+        },
+        "laplacian_iterations": {
+          "maximum": 200,
+          "minimum": 0,
+          "title": "Laplacian Iterations",
+          "type": "integer"
+        },
+        "laplacian_weight": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Laplacian Weight",
+          "type": "number"
+        },
+        "size": {
+          "maximum": 65,
+          "minimum": 2,
+          "title": "Size",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "size",
+        "laplacian_weight",
+        "laplacian_iterations",
+        "cdl_power_min",
+        "cdl_power_max",
+        "cdl_power_step"
+      ],
+      "title": "LutRules",
+      "type": "object"
+    },
+    "Rolloff": {
+      "enum": [
+        "hard",
+        "soft",
+        "very_soft"
+      ],
+      "title": "Rolloff",
+      "type": "string"
+    },
+    "TextureRules": {
+      "additionalProperties": false,
+      "properties": {
+        "grain_blur_base": {
+          "exclusiveMinimum": 0.0,
+          "title": "Grain Blur Base",
+          "type": "number"
+        },
+        "grain_blur_size": {
+          "exclusiveMinimum": 0.0,
+          "title": "Grain Blur Size",
+          "type": "number"
+        },
+        "grain_reference": {
+          "maximum": 10000,
+          "minimum": 100,
+          "title": "Grain Reference",
+          "type": "integer"
+        },
+        "grain_shadow_factor": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Grain Shadow Factor",
+          "type": "number"
+        },
+        "grain_shadow_level": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Grain Shadow Level",
+          "type": "number"
+        },
+        "grain_sigma": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Grain Sigma",
+          "type": "number"
+        },
+        "halation_chroma": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Halation Chroma",
+          "type": "number"
+        },
+        "halation_hue": {
+          "maximum": 360.0,
+          "minimum": 0.0,
+          "title": "Halation Hue",
+          "type": "number"
+        },
+        "halation_radius": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Halation Radius",
+          "type": "number"
+        },
+        "halation_threshold": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Halation Threshold",
+          "type": "number"
+        },
+        "vignette_depth": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Vignette Depth",
+          "type": "number"
+        },
+        "vignette_start": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Vignette Start",
+          "type": "number"
+        }
+      },
+      "required": [
+        "vignette_depth",
+        "vignette_start",
+        "halation_threshold",
+        "halation_radius",
+        "halation_hue",
+        "halation_chroma",
+        "grain_sigma",
+        "grain_blur_base",
+        "grain_blur_size",
+        "grain_reference",
+        "grain_shadow_level",
+        "grain_shadow_factor"
+      ],
+      "title": "TextureRules",
+      "type": "object"
+    },
+    "ToneRules": {
+      "additionalProperties": false,
+      "properties": {
+        "knee": {
+          "additionalProperties": {
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "type": "number"
+          },
+          "propertyNames": {
+            "$ref": "#/$defs/Rolloff"
+          },
+          "title": "Knee",
+          "type": "object"
+        },
+        "max_shift": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Max Shift",
+          "type": "number"
+        },
+        "min_gap": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 0.1,
+          "title": "Min Gap",
+          "type": "number"
+        }
+      },
+      "required": [
+        "max_shift",
+        "min_gap",
+        "knee"
+      ],
+      "title": "ToneRules",
+      "type": "object"
+    },
+    "TransferRules": {
+      "additionalProperties": false,
+      "properties": {
+        "band_rows": {
+          "maximum": 8192,
+          "minimum": 16,
+          "title": "Band Rows",
+          "type": "integer"
+        },
+        "bins": {
+          "maximum": 32,
+          "minimum": 2,
+          "title": "Bins",
+          "type": "integer"
+        },
+        "cells": {
+          "maximum": 64,
+          "minimum": 2,
+          "title": "Cells",
+          "type": "integer"
+        },
+        "coefficient_blur": {
+          "maximum": 4.0,
+          "minimum": 0.0,
+          "title": "Coefficient Blur",
+          "type": "number"
+        },
+        "guard_feather": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Guard Feather",
+          "type": "number"
+        },
+        "max_gain": {
+          "maximum": 4.0,
+          "minimum": 1.0,
+          "title": "Max Gain",
+          "type": "number"
+        },
+        "model_intensity": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Model Intensity",
+          "type": "number"
+        },
+        "regularization": {
+          "exclusiveMinimum": 0.0,
+          "title": "Regularization",
+          "type": "number"
+        },
+        "smoothing": {
+          "exclusiveMinimum": 0.0,
+          "title": "Smoothing",
+          "type": "number"
+        }
+      },
+      "required": [
+        "cells",
+        "bins",
+        "regularization",
+        "smoothing",
+        "coefficient_blur",
+        "model_intensity",
+        "max_gain",
+        "band_rows",
+        "guard_feather"
+      ],
+      "title": "TransferRules",
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/byescaleira/glowly/main/data/schema/engine.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "balance": {
+      "$ref": "#/$defs/BalanceRules"
+    },
+    "color": {
+      "$ref": "#/$defs/ColorRules"
+    },
+    "lut": {
+      "$ref": "#/$defs/LutRules"
+    },
+    "texture": {
+      "$ref": "#/$defs/TextureRules"
+    },
+    "tone": {
+      "$ref": "#/$defs/ToneRules"
+    },
+    "transfer": {
+      "$ref": "#/$defs/TransferRules"
+    }
+  },
+  "required": [
+    "tone",
+    "balance",
+    "color",
+    "texture",
+    "transfer",
+    "lut"
+  ],
+  "title": "Glowly engine rules",
+  "type": "object"
+}

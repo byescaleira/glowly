@@ -7,3 +7,11 @@ degrees:
   subtle: a subtle
   moderate: a moderate
   strong: a strong
+correction: 'The previous attempt changed $failures. Keep those regions exactly as in photo.jpg.'
+reframe: Do not crop, zoom, pad or reframe the photograph.
+objects: Do not add or remove any object.
+regions:
+  face: the faces
+  hair: the hair
+  clothes: the clothes
+  body: the body shape

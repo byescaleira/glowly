@@ -4,7 +4,7 @@ import cv2
 import numpy as np
 from numpy.typing import NDArray
 
-from glowly.vision.align import Alignment, align, features, frame_ok, warp
+from glowly.vision.align import LUMA, Alignment, align, features, frame_ok, warp
 from glowly.vision.color import mean_delta_e
 from glowly.vision.faces import FaceDetector, FaceMetrics, compare_faces
 
@@ -39,7 +39,7 @@ def _blur(image: Float) -> Float:
     return cv2.GaussianBlur(image, window, SSIM_SIGMA).astype(np.float32)
 
 
-def gradient_ssim(a: Float, b: Float, mask: Mask | None = None) -> float:
+def gradient_ssim_map(a: Float, b: Float) -> Float:
     first, second = features(a), features(b)
     scale = float(np.percentile(np.concatenate([first.ravel(), second.ravel()]), ROBUST_PERCENTILE))
     scale = scale or 1.0
@@ -53,6 +53,33 @@ def gradient_ssim(a: Float, b: Float, mask: Mask | None = None) -> float:
     ssim_map = ((2 * mu_x * mu_y + c1) * (2 * cov + c2)) / (
         (mu_x * mu_x + mu_y * mu_y + c1) * (var_x + var_y + c2)
     )
+    return ssim_map.astype(np.float32)
+
+
+def structure_map(a: Float, b: Float, floor: float) -> Float:
+    x = (a @ LUMA).astype(np.float32)
+    y = (b @ LUMA).astype(np.float32)
+    mu_x, mu_y = _blur(x), _blur(y)
+    var_x = np.maximum(_blur(x * x) - mu_x * mu_x, 0.0)
+    var_y = np.maximum(_blur(y * y) - mu_y * mu_y, 0.0)
+    cov = _blur(x * y) - mu_x * mu_y
+    constant = floor * floor
+    return ((2 * cov + constant) / (var_x + var_y + constant)).astype(np.float32)
+
+
+def correlation_map(a: Float, b: Float, floor: float) -> Float:
+    x = (a @ LUMA).astype(np.float32)
+    y = (b @ LUMA).astype(np.float32)
+    mu_x, mu_y = _blur(x), _blur(y)
+    var_x = np.maximum(_blur(x * x) - mu_x * mu_x, 0.0)
+    var_y = np.maximum(_blur(y * y) - mu_y * mu_y, 0.0)
+    cov = _blur(x * y) - mu_x * mu_y
+    constant = floor * floor
+    return ((cov + constant) / (np.sqrt(var_x * var_y) + constant)).astype(np.float32)
+
+
+def gradient_ssim(a: Float, b: Float, mask: Mask | None = None) -> float:
+    ssim_map = gradient_ssim_map(a, b)
     selected = ssim_map if mask is None else ssim_map[mask]
     return float(selected.mean()) if selected.size else 0.0
 

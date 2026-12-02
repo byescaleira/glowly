@@ -131,3 +131,16 @@ class Framing(StrEnum):
     FULL_BODY = "full_body"
     ENVIRONMENTAL = "environmental"
     GROUP = "group"
+
+
+class Mode(StrEnum):
+    PARAMETRIC = "parametric"
+    FAITHFUL = "faithful"
+    LUT = "lut"
+
+
+class Region(StrEnum):
+    FACE = "face"
+    HAIR = "hair"
+    CLOTHES = "clothes"
+    BODY = "body"

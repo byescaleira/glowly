@@ -143,11 +143,11 @@ Cada etapa tem entrada, saída e o que acontece quando falha. O estado de cada p
 | P5 | Prompt | `edit plan` + `scene card` + regras fixas | Monta as camadas da seção 8.2 e a tarefa do Antigravity (8.1) | tarefa + hash | — |
 | P6 | Geração | cópia de envio + imagens de estilo + tarefa | Uma tarefa `agy` headless, sempre a partir do original | imagem do modelo (com SynthID) | Cota do plano esgotada: cai para o modo `parametric` e avisa quando a cota volta; bloqueio de segurança: não insiste, relata; erro do `agy`: repete uma vez sem contar tentativa |
 | P7 | Alinhamento | original reduzido + saída | Registro por ECC em gradientes normalizados (insensível à grade); mede a transformação | saída alinhada + transformação | Transformação longe da identidade: falha "enquadramento mudou" → P9 |
-| P8 | Checagem 1 (saída × original) | original + saída alinhada | Métricas por região (9.1) e mapa de pixels válidos | relatório 1 + máscara | Falha global → P9; falha regional → os pixels saem da máscara e o fluxo segue |
+| P8 | Checagem 1 (saída × original) | original + saída alinhada | Métricas por região na escala da transferência (9.1, [ADR 0010](adr/0010-check-the-model-output-at-the-transfer-scale.md)) e mapa de pixels válidos | relatório 1 + máscara | Falha global → P9; falha regional → os pixels saem da máscara e o fluxo segue |
 | P9 | Nova tentativa | relatório 1 | Correção pela tabela da seção 10 e volta para P5 | nova tentativa | Esgotou: fallback da seção 10 |
 | P10 | Transferência | original em resolução cheia + saída alinhada + máscara | Ajusta a grade bilateral nos pixels válidos e aplica no original, com as guardas e a ampliação local (9.3) | imagem final | Ajuste mal condicionado: cai para LUT global |
-| P11 | Checagem 2 | final + original + saída + `LookSpec` | Estrutura (passa por construção), look alcançado contra o modelo e contra as referências, pele, altas luzes | relatório final | Estrutura reprovada (bug): devolve o original |
-| P12 | Saída | final + metadados | Grava no formato do original (HEIC → HEIC, TIFF 16 → TIFF 16, senão JPEG q95), com ICC e EXIF originais, XMP do Glowly e IPTC `DigitalSourceType` de edição com IA; ao lado: `report.json`, `look.cube`, `look.cdl`, a saída crua do modelo e um antes e depois | arquivos | Sem permissão: usa a pasta padrão e avisa |
+| P11 | Checagem 2 | final + original + saída + `LookSpec` | Estrutura no detalhe (correlação local e manchas), look alcançado contra o modelo na escala da transferência e contra as referências, pele, altas luzes | relatório final | Estrutura reprovada (bug): nenhuma imagem editada é gravada |
+| P12 | Saída | final + metadados | Grava no formato do original (HEIC → HEIC pelo `sips` no macOS, TIFF 16 → TIFF 16, senão JPEG q95), com ICC e EXIF originais, XMP do Glowly, EXIF `Software` com o look e o modo, e IPTC `DigitalSourceType` de edição com IA; ao lado: `report.json`, `look.cube`, `look.cdl`, a saída crua do modelo e um antes e depois ([ADR 0011](adr/0011-write-the-output-like-the-original-and-mark-ai-edits.md)) | arquivos | Sem permissão: usa a pasta padrão e avisa |
 | P13 | Registro | job | Tarefas, hashes, métricas, tempos e consumo de cota; nada sai da máquina | `job.json` | — |
 
 No modo `parametric`, P5 a P10 viram uma etapa só: o motor paramétrico aplica o `LookSpec` no original, adaptado pela cena (7.5 e 7.6). Pasta padrão de saída: `~/Pictures/Glowly/AAAA-MM-DD/`. O original nunca é sobrescrito.
@@ -302,7 +302,9 @@ A tarefa, o prompt, o hash e as imagens enviadas (por hash) ficam no `report.jso
 
 ### 9.1 Regiões e métricas
 
-Regiões calculadas uma vez, no original: rosto (caixa e landmarks, por pessoa), cabelo, pele do rosto, pele do corpo, roupa, fundo. Depois do alinhamento, as mesmas máscaras valem para a saída; a segmentação da saída serve para comparar máscaras. Todas as métricas neutralizam a grade (luminância normalizada por região e comparação por gradientes).
+Regiões calculadas uma vez, no original: rosto (caixa e landmarks, por pessoa), cabelo, pele do rosto, pele do corpo, roupa, fundo. Depois do alinhamento, as mesmas máscaras valem para a saída; a segmentação da saída serve para comparar máscaras. Todas as métricas neutralizam a grade.
+
+**Duas escalas ([ADR 0010](adr/0010-check-the-model-output-at-the-transfer-scale.md), desde a `GLW-003`).** O modelo redesenha a textura (SSIM de gradiente de 0,14 a 0,33 no E9), e essa textura nunca chega ao resultado. Por isso, a saída do modelo é medida na escala em que a grade aprende: as duas imagens em 256 px, suavizadas em 1 px, pelo termo de contraste e estrutura do SSIM sobre a luminância, com piso de ruído de 0,02. A coluna "Estrutura", "Composição" e as manchas da tabela abaixo usam essa medida, com os mesmos números. O desvio de cor da roupa e do cabelo é a diferença de matiz ΔH\*ab contra a afim global ajustada fora dessas regiões. A imagem final é medida contra o original no detalhe (9.2).
 
 | Checagem | Como | Limiar inicial | Modo `faithful` | Modo `generative` |
 | --- | --- | --- | --- | --- |
@@ -322,12 +324,13 @@ Rosto inválido para ensinar a luz não impede a entrega: ele recebe a transform
 
 | Checagem | Como | Limiar inicial | Ação |
 | --- | --- | --- | --- |
-| Look × modelo | ΔE2000 médio final × saída do modelo nos pixels válidos | ≤ 4 | aviso |
+| Estrutura | correlação local da luminância (termo de estrutura do SSIM, piso de 0,01), em até 2048 px e depois da suavização do grão do look | média ≥ 0,80; nenhuma mancha de correlação < 0,5 maior que 0,5% da foto ou que 5% do rosto, do cabelo ou da roupa; landmarks e expressão como em 9.1 | nenhuma imagem editada é gravada |
+| Look × modelo | ΔE2000 médio final × saída do modelo nos pixels válidos, na escala da transferência (256 px, suavizados em 1 px) | ≤ 4 | aviso |
 | Look × referências | parâmetros do resultado dentro de média ± 1,5 MAD das referências | — | aviso com os parâmetros fora da faixa |
-| Pele | matiz dentro da faixa natural (linha de pele ± 10°) | — | corrige |
-| Altas luzes | pixels estourados novos | ≤ 1% | corrige com rolloff |
+| Pele | ângulo do vetorscópio (CbCr Rec. 709) na linha de pele de 123° ± 10° | — | corrige |
+| Altas luzes | pixels estourados novos (luma Rec. 709 ≥ 0,996) | ≤ 1% | corrige com rolloff |
 
-Limiares em `data/rules/qc.yaml`, calibrados na fase 3.
+Limiares em `data/rules/qc.yaml`. A F3 fixou os valores iniciais com saídas sintéticas no formato do E9; a F8 os corrige pela taxa de aprovação do usuário.
 
 ### 9.3 Modos de aplicação
 
@@ -337,7 +340,7 @@ Limiares em `data/rules/qc.yaml`, calibrados na fase 3.
 
 **`lut`.** Uma LUT 3D global (33³) e um ASC CDL ajustados nos pixels válidos: o modo mais conservador e a base dos arquivos `look.cube` e `look.cdl`.
 
-**`generative`.** Entrega o pixel do modelo (com SynthID), só se passar em todas as checagens da coluna "generative". Para quem quer mudança real de luz.
+**`generative`.** Entrega o pixel do modelo (com SynthID), só se passar em todas as checagens da coluna "generative". Para quem quer mudança real de luz. Fica para depois da F8: as saídas medidas no E9 (1200 px, textura redesenhada) reprovariam sempre.
 
 ### 9.4 Lote com look consistente
 
@@ -357,7 +360,7 @@ Limiares em `data/rules/qc.yaml`, calibrados na fase 3.
 | Bloqueio de segurança | Não repete; relata o motivo |
 | Cota esgotada | Não repete; modo `parametric` |
 
-- Máximo de 3 tarefas de geração por foto (padrão; `max_attempts`).
+- Máximo de 3 tarefas de geração por foto (padrão; `max_attempts`, em `data/rules/retry.yaml`). Só uma falha global (enquadramento, pixels válidos abaixo de 60%) gera nova tentativa; as falhas regionais da tentativa anterior entram na L8. Ferramenta fora da lista no `agy` também para e cai para o `parametric`. A parte "só intenções tonais" depende do vocabulário da F4.
 - Cada tentativa parte do original; nunca se edita a edição (a degradação foi medida, ver o relatório do modelo).
 - Se todas falharem: modo `lut` sobre os pixels válidos da melhor tentativa; se nem isso passar, modo `parametric`. **Nunca entrega algo que muda a pessoa.**
 
@@ -412,7 +415,9 @@ data/
 │   ├── preservation.yaml          o que nunca muda (L3, L7) e o mapeamento para a checagem
 │   ├── relight-compat.yaml        intenções de luz aceitas por tipo de luz da foto
 │   ├── selection.yaml             pesos da pontuação
-│   └── qc.yaml                    limiares da checagem
+│   ├── engine.yaml                limites do motor, textura, grade e LUT
+│   ├── qc.yaml                    limiares das duas checagens
+│   └── retry.yaml                 tentativas e fallback
 ├── prompts/edit.en.yaml           camadas L1–L7 (e L8 a partir da F3)
 ├── prompts/agy-task.en.yaml       a tarefa do Antigravity
 └── schema/*.schema.json           JSON Schema 2020-12 de cada tipo
@@ -466,7 +471,8 @@ Nenhum look tem campo de artista, fonte que nomeie um artista ou alias com nome 
 | Função | Componente | Licença do código | Licença dos pesos | Uso |
 | --- | --- | --- | --- | --- |
 | Landmarks (478) e expressão (52 blendshapes) | MediaPipe Face Landmarker | Apache-2.0 | Apache-2.0 | padrão |
-| Segmentação (cabelo, pele do rosto, pele do corpo, roupa) | MediaPipe multiclass selfie segmenter (256 × 256, refinada com o original como guia) | Apache-2.0 | Apache-2.0 | padrão |
+| Segmentação (cabelo, pele do rosto, pele do corpo, roupa) | MediaPipe multiclass selfie segmenter (256 × 256, 16.371.837 bytes, do repositório `litert-community` no Hugging Face, SHA-256 fixado, refinada com o original como guia) | Apache-2.0 | Apache-2.0 | padrão |
+| Gravação de HEIC | `sips` do macOS (ImageIO), a partir de um JPEG intermediário de qualidade 100 | sistema | — | padrão no macOS; JPEG nos outros |
 | Alinhamento | OpenCV ECC (`opencv-contrib-python`, a variante que o MediaPipe exige) | Apache-2.0 (rodas com FFmpeg em LGPL) | — | padrão |
 | Estrutura | SSIM de gradiente (OpenCV ou scikit-image) | Apache-2.0 / BSD-3 | — | padrão |
 | Transferência | grade bilateral própria em numpy, a partir do artigo de Bilateral Guided Upsampling (Chen et al., 2016; referência google/bgu, Apache-2.0, arquivada) | nossa | — | padrão |
