@@ -1,6 +1,7 @@
 import json
 import os
 import queue
+import re
 import shutil
 import signal
 import subprocess
@@ -28,8 +29,16 @@ EXIT_WAIT_SECONDS = 5
 POLL_SECONDS = 0.2
 MAX_MODELS = 50
 MESSAGE_LENGTH = 200
+IMAGE_TOOL = "generate_image"
+SUBAGENT_TOOL = "invoke_subagent"
 ALLOWED_TOOLS = frozenset(
-    {"generate_image", "view_file", "list_dir", "find_by_name", "write_to_file", "ask_permission"}
+    {IMAGE_TOOL, "view_file", "list_dir", "find_by_name", "write_to_file", "ask_permission"}
+)
+ALLOWED_SUBAGENTS = frozenset({"image-generator"})
+SUBAGENT_LABEL = 40
+MENTION = re.compile(
+    r"(?:https?|ftp|file)://[^\s`'\"<>()]*"
+    r"|(?<![\w.~/<-])(?:(?:~[\w.-]*/|\.{1,2}/)[^\s`'\"<>()]*|/[^\s`'\"<>()]+)"
 )
 ENVIRONMENT_KEYS = ("HOME", "USER", "LOGNAME", "PATH", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR")
 QUOTA_MARKERS = ("resource_exhausted", "quota", "rate limit")
@@ -40,6 +49,7 @@ NOT_SIGNED_IN = "agy is not signed in; run agy and sign in with your account"
 NO_RESULT = "agy ended without a result event"
 TOO_LARGE = "agy report is larger than 4 MiB"
 NOT_REGULAR = "out.png must be a regular file"
+NO_IMAGE_TOOL = "agy wrote out.png but generate_image was not observed"
 SESSION_DENY = ("read_url(*)", "execute_url(*)", "mcp(*)", "command(*)")
 SESSION_SETTINGS = json.dumps({"permissions": {"deny": list(SESSION_DENY)}}, separators=(",", ":"))
 
@@ -68,6 +78,7 @@ class Report:
     error: str = ""
     total_tokens: int | None = None
     has_result: bool = False
+    subagent_steps: set[int] = field(default_factory=set[int])
 
 
 def minimal_environment() -> dict[str, str]:
@@ -159,6 +170,52 @@ def _outside(info: object, folder: Path) -> bool:
     return any(_escapes(text, folder) for text in _strings(info))
 
 
+def _mentions_outside(info: object, folder: Path) -> bool:
+    mentions = (match for text in _strings(info) for match in MENTION.findall(text))
+    return any(_escapes(mention, folder) for mention in mentions)
+
+
+def _subagent_kinds(info: object) -> list[object]:
+    agents = cast(dict[str, object], info).get("subagents") if isinstance(info, dict) else None
+    if not isinstance(agents, list):
+        return []
+    return [
+        cast(dict[str, object], agent).get("type_name") if isinstance(agent, dict) else None
+        for agent in cast(list[object], agents)
+    ]
+
+
+def _subagent_problem(report: Report, event: dict[str, object]) -> str | None:
+    info = event.get("subagent_info")
+    step = event.get("step_index")
+    step_key = step if isinstance(step, int) else None
+    if info is None and step_key is not None and step_key in report.subagent_steps:
+        return None
+    kinds = _subagent_kinds(info)
+    if not kinds:
+        return "unknown"
+    stranger = next((kind for kind in kinds if kind not in ALLOWED_SUBAGENTS), None)
+    if stranger is not None or None in kinds:
+        return str(stranger or "unknown")[:SUBAGENT_LABEL]
+    if _mentions_outside(info, report.folder):
+        return "outside"
+    if step_key is not None:
+        report.subagent_steps.add(step_key)
+    return None
+
+
+def _tool_problem(report: Report, tool: str, event: dict[str, object]) -> str | None:
+    if tool == SUBAGENT_TOOL:
+        problem = _subagent_problem(report, event)
+        if problem is not None:
+            return f"{tool}:{problem}"
+    elif tool not in ALLOWED_TOOLS:
+        return tool
+    if _outside(event.get("tool_info"), report.folder):
+        return f"{tool}:outside"
+    return None
+
+
 def _event(line: str) -> tuple[str, dict[str, object]] | None:
     try:
         value: object = json.loads(line)
@@ -188,11 +245,9 @@ def read_event(report: Report, line: str) -> str | None:
     tool = event.get("tool_name")
     if isinstance(tool, str) and tool:
         report.tools.append(tool)
-        if tool not in ALLOWED_TOOLS:
-            report.foreign.append(tool)
-            return tool
-        if _outside(event.get("tool_info"), report.folder):
-            report.foreign.append(f"{tool}:outside")
+        problem = _tool_problem(report, tool, event)
+        if problem is not None:
+            report.foreign.append(problem)
             return tool
     if kind == "result":
         report.has_result = True
@@ -296,6 +351,7 @@ def _classify(
         (_has(text, QUOTA_MARKERS), ProviderStatus.QUOTA_EXHAUSTED, message),
         (_has(text, SAFETY_MARKERS), ProviderStatus.SAFETY_BLOCKED, message),
         (not report.has_result, ProviderStatus.ERROR, NO_RESULT),
+        (has_output and IMAGE_TOOL not in report.tools, ProviderStatus.ERROR, NO_IMAGE_TOOL),
         (has_output, ProviderStatus.OK, ""),
         (code == 0, ProviderStatus.NO_OUTPUT, "agy finished without writing out.png"),
     ]

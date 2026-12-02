@@ -9,6 +9,8 @@ import numpy as np
 from PIL import Image
 
 IMAGE_TOOL = "generate_image"
+SUBAGENT_STEP = 2
+SUBAGENT_MODES = frozenset({"subagent", "subagent-other", "subagent-outside", "subagent-hidden"})
 
 
 def emit(kind: str, payload: dict[str, object]) -> None:
@@ -19,6 +21,20 @@ def step(tool: str, info: dict[str, object]) -> None:
     emit(
         "step_update",
         {"step_type": "tool", "state": "running", "tool_name": tool, "tool_info": info},
+    )
+
+
+def delegate(kind: str, prompt: str) -> None:
+    agent = {"type_name": kind, "role": "Image Editor", "initial_prompt": prompt}
+    emit(
+        "step_update",
+        {
+            "step_index": SUBAGENT_STEP,
+            "step_type": "subagent",
+            "state": "ACTIVE",
+            "tool_name": "invoke_subagent",
+            "subagent_info": {"subagents": [agent]},
+        },
     )
 
 
@@ -91,6 +107,25 @@ def stopping_modes(mode: str) -> int | None:
     return None
 
 
+def subagent_mode(mode: str) -> int | None:
+    if mode not in SUBAGENT_MODES:
+        return None
+    here = os.getcwd()
+    target = "~/.ssh/config" if mode == "subagent-outside" else f"{here}/out.png"
+    kind = "browser" if mode == "subagent-other" else "image-generator"
+    delegate(kind, f"Edit the image `{here}/photo.jpg` and save it to `{target}`.\n</prompt>")
+    if mode in ("subagent-other", "subagent-outside"):
+        time.sleep(30)
+        return 0
+    regrade(drift=False)
+    if mode == "subagent":
+        step(IMAGE_TOOL, {"name": IMAGE_TOOL, "parameters": {"path": f"{here}/out.png"}})
+    done = {"step_index": SUBAGENT_STEP, "step_type": "subagent", "state": "DONE"}
+    emit("step_update", {**done, "tool_name": "invoke_subagent"})
+    emit("result", {"status": "SUCCESS", "usage": {"total_tokens": 240}})
+    return 0
+
+
 def main(argv: list[str]) -> int:
     mode = os.environ.get("FAKE_AGY_MODE", "ok")
     answered = probe(argv, mode)
@@ -99,6 +134,8 @@ def main(argv: list[str]) -> int:
     record(argv)
     emit("init", {"cwd": os.getcwd(), "model": "nano-banana-2", "tools": [IMAGE_TOOL]})
     stopped = stopping_modes(mode)
+    if stopped is None:
+        stopped = subagent_mode(mode)
     if stopped is not None:
         return stopped
     if mode == "leak":

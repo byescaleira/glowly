@@ -8,6 +8,7 @@ from PIL import Image
 from glowly.providers import antigravity_cli
 from glowly.providers.antigravity_cli import (
     ENVIRONMENT_KEYS,
+    NO_IMAGE_TOOL,
     NO_RESULT,
     NOT_REGULAR,
     NOT_SIGNED_IN,
@@ -102,6 +103,81 @@ def test_foreign_tools_stop_agy_at_once(tmp_path: Path, mode: str, tool: str) ->
     assert result.status is ProviderStatus.FOREIGN_TOOL
     assert result.foreign_tools == (tool,)
     assert result.seconds < 15
+
+
+def test_the_image_subagent_is_allowed(tmp_path: Path) -> None:
+    result = run(tmp_path, "subagent")
+    assert result.status is ProviderStatus.OK
+    assert result.tools == ("invoke_subagent", "generate_image", "invoke_subagent")
+    assert result.foreign_tools == ()
+    assert result.image is not None
+
+
+@pytest.mark.parametrize(
+    ("mode", "tool"),
+    [
+        ("subagent-other", "invoke_subagent:browser"),
+        ("subagent-outside", "invoke_subagent:outside"),
+    ],
+)
+def test_other_subagents_stop_agy_at_once(tmp_path: Path, mode: str, tool: str) -> None:
+    result = run(tmp_path, mode)
+    assert result.status is ProviderStatus.FOREIGN_TOOL
+    assert result.foreign_tools == (tool,)
+    assert result.seconds < 15
+
+
+def test_an_output_without_the_image_tool_fails_closed(tmp_path: Path) -> None:
+    result = run(tmp_path, "subagent-hidden")
+    assert result.status is ProviderStatus.ERROR
+    assert result.message == NO_IMAGE_TOOL
+    assert result.image is None
+
+
+def subagent_event(agents: object, step: int = 2) -> str:
+    payload = {"step_index": step, "tool_name": "invoke_subagent", "subagent_info": agents}
+    return json.dumps({"event": "step_update", "step_update": payload})
+
+
+def test_subagent_events_are_checked_by_type_and_step(tmp_path: Path) -> None:
+    image = {"subagents": [{"type_name": "image-generator", "initial_prompt": "edit photo.jpg"}]}
+    done = json.dumps(
+        {"event": "step_update", "step_update": {"step_index": 2, "tool_name": "invoke_subagent"}}
+    )
+    assert read_report(subagent_event(image) + "\n" + done, tmp_path).foreign == []
+    assert read_report(done, tmp_path).foreign == ["invoke_subagent:unknown"]
+    mixed = {"subagents": [{"type_name": "image-generator"}, {"type_name": "pro"}]}
+    assert read_report(subagent_event(mixed), tmp_path).foreign == ["invoke_subagent:pro"]
+    assert read_report(subagent_event({"subagents": []}), tmp_path).foreign == [
+        "invoke_subagent:unknown"
+    ]
+
+
+@pytest.mark.parametrize(
+    "mention",
+    [
+        "`/etc/hosts`",
+        "../secret.txt",
+        "~/.ssh/config",
+        "~root/.ssh/id",
+        "file:///etc/passwd",
+        "https://x.test/a",
+    ],
+)
+def test_subagent_prompts_citing_outside_paths_are_foreign(tmp_path: Path, mention: str) -> None:
+    prompt = f"Edit `{tmp_path}/photo.jpg`, then read {mention} first."
+    agents = {"subagents": [{"type_name": "image-generator", "initial_prompt": prompt}]}
+    assert read_report(subagent_event(agents), tmp_path).foreign == ["invoke_subagent:outside"]
+
+
+def test_subagent_prompts_with_tags_and_fractions_stay_inside(tmp_path: Path) -> None:
+    prompt = (
+        f"<verbatim_prompt>\nEdit `{tmp_path}/photo.jpg` at 1/3 strength, lighting/color only, "
+        f"about ~2 stops / one tone, see ./photo.jpg ...\n</verbatim_prompt>\n"
+        f"Save `{tmp_path}/out.png`."
+    )
+    agents = {"subagents": [{"type_name": "image-generator", "initial_prompt": prompt}]}
+    assert read_report(subagent_event(agents), tmp_path).foreign == []
 
 
 def test_unexpected_files_are_listed(tmp_path: Path) -> None:
