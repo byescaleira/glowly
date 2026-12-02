@@ -94,3 +94,18 @@ Conferi cada bloqueador no código. Todos continuam valendo, com uma ressalva: o
 ## Próximo passo
 
 Fazer um `spdd-prompt-update` no mesmo canvas com as mudanças de comportamento acima, com o ok do usuário, incluindo a forma de cortar o canal de saída do `agy`. Depois, corrigir código e testes num commit só, rodar a re-revisão das três dimensões (todas tiveram bloqueador) e rodar o canário com o `agy` real antes da rodada do E9.
+
+## Re-revisão
+
+Em 2026-12-02, sobre `157832f..1631e82`. As três dimensões tiveram bloqueador e voltaram, cada revisor só com os próprios bloqueadores.
+
+| Dimensão | Veredito | Bloqueadores anteriores | Novos |
+| --- | --- | --- | --- |
+| Canvas | **Ready to Merge** | os 4 críticos resolvidos: lista de permissão, erro por tarefa, sincronia, Display P3 com teste (a HEIC fica para a rodada do E9) | nenhum |
+| Código | **Aprovado** | resolvido: o leitor aceita o formato aninhado e o plano; sem evento `result` vira erro; uma tarefa `ok` sem ferramenta observada reprova `image-tool-only`, então um formato diferente falha fechado e não dá `serves` | nenhum |
+| Segurança | **Aprovado**, com condição | resolvido: lista de permissão conferida em fluxo, encerramento do grupo de processos, ambiente mínimo e falha fechada; a escuta do canário só ouve `127.0.0.1` | nenhum |
+
+Ressalvas que ficam, sem bloquear:
+- **O canário é obrigatório só pelo procedimento** (canvas, `docs/lab.md` e operação 18). O código não impede uma rodada com fotos de pessoas sem um canário `contained` registrado.
+- **O corte em fluxo reage ao evento:** se o `agy` só avisar da ferramenta depois de usá-la, ela roda antes do corte. A contenção principal é a negação padrão do CLI em headless, e o canário real é o que prova isso.
+- **A forma real do relato só se confirma com o `agy` real:** pelo canário e pelo E9.
