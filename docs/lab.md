@@ -63,4 +63,4 @@ As pastas mudam pelas variáveis `GLOWLY_EVAL_DIR`, `GLOWLY_LAB_DIR`, `GLOWLY_ST
 | E4 | Imagens de estilo ajudam ou vazam conteúdo? | espera as imagens de estilo (F3) |
 | E7 | Moderado e ampliado localmente ou forte direto? | espera a transferência (F3) |
 
-As corridas de E2, E3, E5 e E8 entram na `GLW-003`, com uma amostra desenhada pela cota que o E9 medir.
+O resto do E9 entra na validação pelo usuário (`GLW-008`, a última fase antes da 1.0): depois do canário real, ele edita as próprias fotos e marca cada resultado como bom ou ruim. Os experimentos E2, E3, E5 e E8 só voltam, redesenhados para a cota, se as notas mostrarem um problema que precise ser isolado. Até a `GLW-008`, nenhuma fase gera imagem.

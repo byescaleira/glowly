@@ -5,9 +5,9 @@ Pré-requisitos e ideias que ainda não viraram fase. Ideia nova no meio de uma 
 ## Antes da F2 e das fases seguintes
 
 - Conferir se há patente sobre os algoritmos de transferência (grade bilateral) antes da 1.0.
-- Completar o conjunto de avaliação: as 6 fotos do E9 já existem; faltam as 40 da `GLW-003`, próprias com consentimento ou CC0, fora do repositório, seguindo [eval-set.md](eval-set.md) e [lab.md](lab.md).
-- Na `GLW-003`, completar o E9 com as 5 tarefas que a cota cortou (no máximo 5 imagens, depois de um reset), com um jeito de completar uma rodada, e só então fechar o veredito ([ADR 0009](adr/0009-record-the-e9-run-as-inconclusive-by-image-quota.md)).
-- Desenhar na `GLW-003` a amostra de E2, E3, E5 e E8 para a janela de cota medida no E9 (cerca de 11 imagens em umas 5 horas, no máximo 10 por janela até haver número oficial), com 1 imagem por tarefa e cerca de 67 s cada, e acrescentar ao E3 a variante de nomes genéricos de filme, junto do vocabulário.
+- Na `GLW-008`, a validação é do usuário: depois do canário real (1 imagem), ele edita as próprias fotos e marca cada resultado como bom ou ruim. O conjunto de 40 fotos de [eval-set.md](eval-set.md) vira opcional, e as fotos usadas seguem fora do repositório ([lab.md](lab.md)).
+- Construir a nota de like ou unlike sem gastar cota: uma tool no servidor (F5), um botão no app (F6) e um comando na CLI. Cada nota fica na máquina com o look, a cena, o enquadramento e as métricas automáticas da edição; o repositório recebe só a taxa de aprovação por look e por cena.
+- Fechar o E9 com as edições da `GLW-008` e as notas do usuário, em vez das 5 tarefas cortadas pela cota ([ADR 0009](adr/0009-record-the-e9-run-as-inconclusive-by-image-quota.md)). Os experimentos E2, E3, E5 e E8 (312 imagens como definidos) só voltam, redesenhados para a janela de cota medida (cerca de 10 imagens a cada 5 horas), se as notas mostrarem um problema que precise ser isolado; acrescentar ao E3 a variante de nomes genéricos de filme, junto do vocabulário.
 - Mostrar ao usuário, antes de toda ação que gera imagem, quantas imagens da cota do Nano Banana ela vai gastar (pedido do usuário em 2026-12-02).
 - Reservar o nome `glowly` no PyPI com a conta do usuário (publicação, só com o ok dele).
 - Estender a guarda de nomes aos nomes de arquivo: hoje um arquivo com o nome de um artista passa pelo `guard scan` e aparece no caminho das mensagens de `data validate` (achado da revisão do `GLW-001`).

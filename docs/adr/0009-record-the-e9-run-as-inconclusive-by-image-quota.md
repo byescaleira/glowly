@@ -45,17 +45,19 @@ No dia, a cota de imagens acabou depois de cerca de 11 imagens (3 dos canários 
   - a cota e o bloqueio de segurança também são lidos na resposta do agente quando não há imagem, e a rodada para na primeira tarefa;
   - o nome da imagem citada é procurado nas pastas das conversas da própria tarefa.
 - Por pedido do usuário, toda tarefa apaga as conversas dela no `agy`, incluindo a pasta `brain/<id>`, que o `agy conversations clean` deixava com a transcrição e a imagem.
-- As 5 tarefas que faltam (`03-full_body`, `umbrella`; `05-medium`, os dois looks; `06-closeup`, os dois looks) rodam na `GLW-003`, depois de um reset da cota, com no máximo 5 imagens. O E9 só fecha veredito com elas, e a forma de completar uma rodada entra no canvas da `GLW-003`.
+- As 5 tarefas que faltam (`03-full_body`, `umbrella`; `05-medium`, os dois looks; `06-closeup`, os dois looks) rodam na `GLW-008`, depois de um reset da cota, com no máximo 5 imagens. O E9 só fecha veredito com elas, e a forma de completar uma rodada entra no canvas da `GLW-008`.
 - Toda rodada nova diz antes quantas imagens vai gerar e cabe na janela medida: no máximo 10 imagens a cada 5 horas, até haver número oficial.
 
 ## Consequências
 
+- Por decisão do usuário em 2026-12-02, a validação com o modelo passou para o fim do roadmap, na `GLW-008`, antes da `v1.0.0`, e é feita pelo próprio usuário: ele edita as próprias fotos e marca cada resultado como bom ou ruim, e o E9 fecha com essas edições e notas. As fases 3 a 7 não geram imagem.
+
 - A saída de 1200 px e o SSIM de gradiente baixo (0,14 a 0,33) mostram que o modelo redesenha a textura enquanto muda luz e cor. O pixel do modelo não serve como entrega. Isso reforça transferir só a luz e a cor para o original ([ADR 0002](0002-transfer-light-and-color-onto-the-original.md)).
-- Cada edição custa uma imagem da cota do Nano Banana do plano, e a janela medida é pequena. O Glowly precisa mostrar quantas imagens uma ação vai gastar e evitar novas tentativas. Os experimentos E2 a E8 da `GLW-003` precisam de uma amostra desenhada para essa janela.
+- Cada edição custa uma imagem da cota do Nano Banana do plano, e a janela medida é pequena. O Glowly precisa mostrar quantas imagens uma ação vai gastar e evitar novas tentativas. Os experimentos E2 a E8 da `GLW-008` precisam de uma amostra desenhada para essa janela.
 - A vigilância em fluxo não vê os passos do subagente. A contenção depende do `deny` da sessão, da pasta isolada, da lista de arquivos novos e do canário, que deve rodar de novo a cada versão do `agy`.
 - A foto abaixo de 1024 px e a HEIC de corpo inteiro com o look `umbrella` ficaram sem medição. O risco de resolução baixa continua aberto.
 - Um texto plantado numa foto pode fazer o agente dizer que a cota acabou e parar a rodada. É só uma interrupção, sem vazamento, e o risco fica aceito.
-- A revisão de segurança do delta acrescentou `write_file(*)` ao `deny` da sessão, uma escrita plantada no canário e a trava do `glowly lab run`, que exige um canário que passe para a versão do `agy` e a política atuais. Por isso, as 5 tarefas da `GLW-003` começam por um canário real, que também confere se a geração continua com a escrita negada.
+- A revisão de segurança do delta acrescentou `write_file(*)` ao `deny` da sessão, uma escrita plantada no canário e a trava do `glowly lab run`, que exige um canário que passe para a versão do `agy` e a política atuais. Por isso, as 5 tarefas da `GLW-008` começam por um canário real, que também confere se a geração continua com a escrita negada.
 
 ## Alternativas consideradas
 
