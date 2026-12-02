@@ -1,3 +1,4 @@
+import threading
 from datetime import date
 from pathlib import Path
 
@@ -36,3 +37,18 @@ def test_unreadable_file(tmp_path: Path) -> None:
     path.write_text("[", encoding="utf-8")
     with pytest.raises(QuotaError, match="unreadable"):
         QuotaLedger(path, limit=5).used_today()
+
+
+def test_concurrent_reservations_do_not_lose_counts(tmp_path: Path) -> None:
+    ledger = QuotaLedger(tmp_path / "quota.json", limit=100, today=lambda: date(2026, 12, 2))
+
+    def spend() -> None:
+        for _ in range(15):
+            assert ledger.reserve()
+
+    workers = [threading.Thread(target=spend) for _ in range(4)]
+    for worker in workers:
+        worker.start()
+    for worker in workers:
+        worker.join()
+    assert ledger.used_today() == 60

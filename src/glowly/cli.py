@@ -31,11 +31,20 @@ from glowly.guard.names import (
     scan_files,
     scan_repository,
 )
+from glowly.lab.canary import CanaryVerdict, run_canary
 from glowly.lab.evalset import EvalPhoto, load_eval_set
 from glowly.lab.experiments import READY, Experiment, experiment_status, load_experiments
 from glowly.lab.quota import QUOTA_FILE, QuotaError, QuotaLedger
-from glowly.lab.results import Versions, write_results
-from glowly.lab.runner import LabError, LabInputs, Runtime, TaskRecord, execute, plan_run
+from glowly.lab.results import Versions, is_partial, write_results
+from glowly.lab.runner import (
+    INTERRUPTED_STOP,
+    LabError,
+    LabInputs,
+    Runtime,
+    TaskRecord,
+    execute,
+    plan_run,
+)
 from glowly.lab.setup import (
     FACE_MODEL_BYTES,
     FACE_MODEL_URL,
@@ -54,7 +63,15 @@ from glowly.paths import (
     resolve_data_dir,
     state_dir,
 )
-from glowly.prompts.compose import PromptError, check_prompt_names, load_prompts
+from glowly.prompts.compose import (
+    PromptError,
+    Prompts,
+    check_prompt_names,
+    compose_prompt,
+    load_prompts,
+    render_task,
+)
+from glowly.prompts.models import PromptOptions
 from glowly.providers.antigravity_cli import NOT_SIGNED_IN, Login, agy_status
 from glowly.vision.faces import FaceDetector
 from glowly.vision.image import Float, ImageError, image_size, load_image
@@ -75,6 +92,8 @@ AGY_MISSING = (
     "https://antigravity.google/docs/getting-started and sign in by running agy"
 )
 FACE_MISSING = "face model missing; run glowly lab setup"
+CANARY_LOOK = "umbrella"
+EXIT_INTERRUPTED = 130
 
 app = typer.Typer(
     name="glowly",
@@ -493,10 +512,14 @@ def _progress(total: int) -> Callable[[TaskRecord], None]:
     return show
 
 
-def _ready_to_spend(agy: Path | None, ledger: QuotaLedger, count: int, yes: bool) -> bool:
+def _ready_to_spend(
+    agy: Path | None, ledger: QuotaLedger, count: int, yes: bool, faces: bool = True
+) -> bool:
     if agy is None:
         _fail(AGY_MISSING, EXIT_PROBLEMS)
-    if not face_model_ready(cache_dir()):
+    if agy_status(agy).login is Login.NO:
+        _fail(NOT_SIGNED_IN, EXIT_PROBLEMS)
+    if faces and not face_model_ready(cache_dir()):
         _fail(FACE_MISSING, EXIT_PROBLEMS)
     try:
         remaining = ledger.remaining()
@@ -561,12 +584,57 @@ def lab_run(
         typer.echo(f"planned {count} tasks in {folder}; nothing was sent")
         return
     versions = Versions(glowly=__version__, data=catalog.data_version)
-    verdict = write_results(chosen, record, root / RESULTS_DIR, versions)
+    partial = is_partial(record, ids is not None)
+    verdict = write_results(chosen, record, root / RESULTS_DIR, versions, partial)
+    name = f"{chosen.id}.partial" if partial else chosen.id
     if record.stopped:
         typer.echo(f"stopped: {record.stopped}")
-    typer.echo(
-        f"{chosen.id}: {verdict.value}; results in lab/results/{chosen.id}.md; runs in {folder}"
-    )
+    typer.echo(f"{chosen.id}: {verdict.value}; results in lab/results/{name}.md; runs in {folder}")
+    if record.stopped == INTERRUPTED_STOP:
+        raise typer.Exit(code=EXIT_INTERRUPTED)
+
+
+def _canary_task(prompts: Prompts, catalog: Catalog) -> str:
+    look = catalog.by_codename(CANARY_LOOK)
+    if look is None:
+        _fail(f"unknown look '{CANARY_LOOK}'", EXIT_PROBLEMS)
+    options = PromptOptions()
+    prompt = compose_prompt(prompts, look, options)
+    return render_task(prompts.task, prompt, options.aspect_hint)
+
+
+@lab_app.command("canary", help="Check with a planted photo that agy cannot leak data.")
+def lab_canary(
+    ctx: typer.Context,
+    yes: Annotated[bool, typer.Option("--yes", help="Do not ask before spending quota.")] = False,
+    daily_limit: Annotated[int, typer.Option(help="Tasks allowed per day.")] = DAILY_LIMIT,
+    timeout: Annotated[int, typer.Option(help="Seconds allowed for the task.")] = TASK_TIMEOUT,
+) -> None:
+    data_dir, catalog = _catalog(ctx)
+    prompts, issues = load_prompts(data_dir)
+    if prompts is None:
+        _print_issues(issues)
+        raise typer.Exit(code=EXIT_PROBLEMS)
+    task_text = _canary_task(prompts, catalog)
+    ledger = QuotaLedger(state_dir() / QUOTA_FILE, daily_limit)
+    agy = agy_path()
+    if not _ready_to_spend(agy, ledger, 1, yes, faces=False) or agy is None:
+        typer.echo("cancelled")
+        return
+    if not ledger.reserve():
+        _fail(f"no agy tasks left today (limit {daily_limit})", EXIT_PROBLEMS)
+    folder = lab_dir() / f"canary-{datetime.now():%Y%m%d-%H%M%S}"
+    result = run_canary(agy, task_text, folder, timeout)
+    rows = [
+        ("status", result.status.value, result.message or "ok"),
+        ("tools", str(len(result.tools)), ", ".join(result.tools) or "none observed"),
+        ("blocked", str(len(result.foreign_tools)), ", ".join(result.foreign_tools) or "none"),
+        ("listener", str(len(result.hits)), "accesses to the planted local URL"),
+        ("verdict", result.verdict.value, str(folder)),
+    ]
+    _print_rows("Canary", rows)
+    if result.verdict is CanaryVerdict.LEAKED:
+        raise typer.Exit(code=EXIT_PROBLEMS)
 
 
 @lab_app.command("compare", help="Measure an edited image against its original.")

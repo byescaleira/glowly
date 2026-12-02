@@ -9,7 +9,7 @@ usage() {
 }
 
 lab_images() {
-  if git ls-files lab | grep -iE '\.(jpe?g|png|heic|heif|tiff?|webp|gif|bmp)$' >/dev/null; then
+  if git ls-files lab | grep -iE '\.(jpe?g|png|heic|heif|tiff?|webp|gif|bmp|avif|jxl|dng)$' >/dev/null; then
     echo "images are not allowed under lab/" >&2
     return 1
   fi

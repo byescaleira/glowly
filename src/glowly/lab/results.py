@@ -13,6 +13,10 @@ from glowly.providers.base import ProviderStatus
 SAFE_TEXT = re.compile(r"[^A-Za-z0-9_.:-]")
 INFORMATIVE = frozenset({Metric.FACE_NME, Metric.FACE_BLENDSHAPE_MAX})
 COLUMNS = (
+    "run_id",
+    "date",
+    "glowly",
+    "data",
     "photo_id",
     "framing",
     "scene",
@@ -106,11 +110,15 @@ def _safe(text: str | None) -> str:
     return SAFE_TEXT.sub("_", text or "")[:64]
 
 
-def _row(record: TaskRecord) -> list[str]:
+def _row(record: TaskRecord, run: RunRecord, versions: Versions) -> list[str]:
     metrics = record.metrics
     alignment = metrics.alignment if metrics is not None else None
     face = metrics.face if metrics is not None else None
     return [
+        run.plan.run_id,
+        f"{run.plan.started:%Y-%m-%d}",
+        versions.glowly,
+        versions.data,
         record.photo_id,
         record.framing,
         record.scene,
@@ -140,12 +148,12 @@ def _row(record: TaskRecord) -> list[str]:
     ]
 
 
-def render_csv(run: RunRecord) -> str:
+def render_csv(run: RunRecord, versions: Versions) -> str:
     buffer = io.StringIO()
     writer = csv.writer(buffer, lineterminator="\n")
     writer.writerow(COLUMNS)
     for record in run.tasks:
-        writer.writerow(_row(record))
+        writer.writerow(_row(record, run, versions))
     return buffer.getvalue()
 
 
@@ -229,11 +237,20 @@ def render_markdown(
     return verdict, "\n".join(lines) + "\n"
 
 
+def is_partial(run: RunRecord, chosen_photos: bool) -> bool:
+    return chosen_photos or run.stopped is not None or len(run.tasks) < len(run.plan.tasks)
+
+
 def write_results(
-    experiment: Experiment, run: RunRecord, results_dir: Path, versions: Versions
+    experiment: Experiment,
+    run: RunRecord,
+    results_dir: Path,
+    versions: Versions,
+    partial: bool = False,
 ) -> Verdict:
     results_dir.mkdir(parents=True, exist_ok=True)
     verdict, markdown = render_markdown(experiment, run, versions)
-    (results_dir / f"{experiment.id}.md").write_text(markdown, encoding="utf-8")
-    (results_dir / f"{experiment.id}.csv").write_text(render_csv(run), encoding="utf-8")
+    name = f"{experiment.id}.partial" if partial else experiment.id
+    (results_dir / f"{name}.md").write_text(markdown, encoding="utf-8")
+    (results_dir / f"{name}.csv").write_text(render_csv(run, versions), encoding="utf-8")
     return verdict

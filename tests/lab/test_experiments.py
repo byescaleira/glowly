@@ -76,3 +76,23 @@ def test_criterion_comparisons() -> None:
     )
     assert lower.passes(3.0)
     assert not lower.passes(3.5)
+
+
+def test_names_must_be_unique(tmp_path: Path) -> None:
+    base = {
+        "id": "e3",
+        "question": "q",
+        "looks": ["umbrella"],
+        "photos": {"limit": 1},
+        "variants": [{"name": "a"}, {"name": "a"}],
+        "criteria": [
+            {"name": "x", "metric": "delta_e", "comparator": "ge", "threshold": 2, "min_share": 1}
+        ],
+    }
+    (tmp_path / "e3.yaml").write_text(json.dumps(base), encoding="utf-8")
+    looks = {**base, "id": "e5", "variants": [{"name": "a"}], "looks": ["neon", "neon"]}
+    (tmp_path / "e5.yaml").write_text(json.dumps(looks), encoding="utf-8")
+    _, issues = load_experiments(tmp_path)
+    messages = " ".join(issue.message for issue in issues)
+    assert "variant names must be unique" in messages
+    assert "looks must be unique" in messages

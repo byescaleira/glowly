@@ -1,14 +1,17 @@
 import json
 import os
+import queue
 import shutil
 import signal
 import subprocess
 import tempfile
+import threading
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from pathlib import Path
-from typing import cast
+from typing import IO, cast
+from urllib.parse import unquote
 
 from glowly.providers.base import EditResult, ProviderStatus
 
@@ -21,24 +24,22 @@ MAX_OUTPUT_BYTES = 50 * 1024 * 1024
 PROBE_TIMEOUT = 20
 TASK_TIMEOUT = 300
 GRACE_SECONDS = 15
+EXIT_WAIT_SECONDS = 5
+POLL_SECONDS = 0.2
 MAX_MODELS = 50
 MESSAGE_LENGTH = 200
+ALLOWED_TOOLS = frozenset(
+    {"generate_image", "view_file", "list_dir", "find_by_name", "write_to_file", "ask_permission"}
+)
+ENVIRONMENT_KEYS = ("HOME", "USER", "LOGNAME", "PATH", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR")
 QUOTA_MARKERS = ("resource_exhausted", "quota", "rate limit")
 SAFETY_MARKERS = ("prohibited_content", "image_safety", "safety")
 AUTH_MARKERS = ("authentication required", "not signed in", "login required")
-FOREIGN_MARKERS = (
-    "command",
-    "shell",
-    "terminal",
-    "exec",
-    "browser",
-    "fetch",
-    "url",
-    "web",
-    "search",
-    "mcp",
-)
+URL_PREFIXES = ("http://", "https://", "ftp://")
 NOT_SIGNED_IN = "agy is not signed in; run agy and sign in with your account"
+NO_RESULT = "agy ended without a result event"
+TOO_LARGE = "agy report is larger than 4 MiB"
+NOT_REGULAR = "out.png must be a regular file"
 
 
 class Login(StrEnum):
@@ -55,14 +56,20 @@ class AgyStatus:
     models: tuple[str, ...]
 
 
-@dataclass(frozen=True)
+@dataclass
 class Report:
-    model: str | None
-    tools: tuple[str, ...]
-    foreign: tuple[str, ...]
-    status: str
-    error: str
-    total_tokens: int | None
+    folder: Path
+    model: str | None = None
+    tools: list[str] = field(default_factory=list[str])
+    foreign: list[str] = field(default_factory=list[str])
+    status: str = ""
+    error: str = ""
+    total_tokens: int | None = None
+    has_result: bool = False
+
+
+def minimal_environment() -> dict[str, str]:
+    return {key: os.environ[key] for key in ENVIRONMENT_KEYS if key in os.environ}
 
 
 def edit_arguments(agy: Path, task_text: str, timeout: int) -> list[str]:
@@ -83,7 +90,12 @@ def edit_arguments(agy: Path, task_text: str, timeout: int) -> list[str]:
 def _run(argv: list[str], timeout: int) -> tuple[int, str, str] | None:
     try:
         done = subprocess.run(
-            argv, capture_output=True, timeout=timeout, stdin=subprocess.DEVNULL, check=False
+            argv,
+            capture_output=True,
+            timeout=timeout,
+            stdin=subprocess.DEVNULL,
+            check=False,
+            env=minimal_environment(),
         )
     except (OSError, subprocess.TimeoutExpired):
         return None
@@ -111,66 +123,149 @@ def agy_status(agy: Path | None) -> AgyStatus:
     return AgyStatus(True, version, login, ())
 
 
-def _events(stream: str) -> list[dict[str, object]]:
-    events: list[dict[str, object]] = []
-    for line in stream.splitlines():
-        try:
-            value: object = json.loads(line)
-        except ValueError:
-            continue
-        if isinstance(value, dict):
-            events.append(cast(dict[str, object], value))
-    return events
-
-
 def _strings(value: object) -> list[str]:
     if isinstance(value, str):
         return [value]
     if isinstance(value, dict):
-        return [
-            text for item in cast(dict[object, object], value).values() for text in _strings(item)
-        ]
+        items = cast(dict[object, object], value).values()
+        return [text for item in items for text in _strings(item)]
     if isinstance(value, list):
         return [text for item in cast(list[object], value) for text in _strings(item)]
     return []
 
 
+def _escapes(text: str, folder: Path) -> bool:
+    lowered = text.lower()
+    if lowered.startswith(URL_PREFIXES):
+        return True
+    candidate = unquote(text[len("file://") :]) if lowered.startswith("file://") else text
+    looks_like_path = candidate.startswith(("/", "~")) or ".." in candidate.split("/")
+    if not looks_like_path:
+        return False
+    try:
+        path = Path(candidate).expanduser()
+        resolved = (path if path.is_absolute() else folder / path).resolve()
+    except (OSError, ValueError, RuntimeError):
+        return True
+    return not resolved.is_relative_to(folder.resolve())
+
+
 def _outside(info: object, folder: Path) -> bool:
-    for text in _strings(info):
-        if text.startswith(("/", "~")):
-            path = Path(text).expanduser().resolve()
-            if not path.is_relative_to(folder.resolve()):
-                return True
-    return False
+    return any(_escapes(text, folder) for text in _strings(info))
+
+
+def _event(line: str) -> tuple[str, dict[str, object]] | None:
+    try:
+        value: object = json.loads(line)
+    except ValueError:
+        return None
+    if not isinstance(value, dict):
+        return None
+    event = cast(dict[str, object], value)
+    kind = event.get("event") or event.get("type")
+    name = kind if isinstance(kind, str) else ""
+    nested = event.get(name) if name else None
+    if isinstance(nested, dict):
+        merged = dict(event)
+        merged.update(cast(dict[str, object], nested))
+        return name, merged
+    return name, event
+
+
+def read_event(report: Report, line: str) -> str | None:
+    parsed = _event(line)
+    if parsed is None:
+        return None
+    kind, event = parsed
+    model = event.get("model")
+    if isinstance(model, str) and model:
+        report.model = model
+    tool = event.get("tool_name")
+    if isinstance(tool, str) and tool:
+        report.tools.append(tool)
+        if tool not in ALLOWED_TOOLS:
+            report.foreign.append(tool)
+            return tool
+        if _outside(event.get("tool_info"), report.folder):
+            report.foreign.append(f"{tool}:outside")
+            return tool
+    if kind == "result":
+        report.has_result = True
+        report.status = str(event.get("status") or "")
+        report.error = str(event.get("error") or "")
+        usage = event.get("usage")
+        if isinstance(usage, dict):
+            tokens = cast(dict[str, object], usage).get("total_tokens")
+            report.total_tokens = tokens if isinstance(tokens, int) else None
+    return None
 
 
 def read_report(stream: str, folder: Path) -> Report:
-    model: str | None = None
-    tools: list[str] = []
-    foreign: list[str] = []
-    status = ""
-    error = ""
-    total: int | None = None
-    for event in _events(stream):
-        found = event.get("model")
-        if isinstance(found, str) and found:
-            model = found
-        tool = event.get("tool_name")
-        if isinstance(tool, str) and tool:
-            tools.append(tool)
-            lowered = tool.lower()
-            if any(marker in lowered for marker in FOREIGN_MARKERS):
-                foreign.append(tool)
-            elif _outside(event.get("tool_info"), folder):
-                foreign.append(f"{tool}:outside")
-        if event.get("type") == "result":
-            status = str(event.get("status") or "")
-            error = str(event.get("error") or "")
-            usage = event.get("usage")
-            if isinstance(usage, dict):
-                value = cast(dict[str, object], usage).get("total_tokens")
-                total = value if isinstance(value, int) else None
-    return Report(model, tuple(tools), tuple(foreign), status, error, total)
+    report = Report(folder)
+    for line in stream.splitlines():
+        read_event(report, line)
+    return report
+
+
+def _kill_group(process: subprocess.Popen[bytes]) -> None:
+    try:
+        os.killpg(process.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        return
+
+
+def _pump(stream: IO[bytes], lines: "queue.Queue[bytes | None]") -> None:
+    for line in iter(lambda: stream.readline(STREAM_LIMIT + 1), b""):
+        lines.put(line)
+    lines.put(None)
+
+
+@dataclass
+class Session:
+    report: Report
+    kept: bytearray = field(default_factory=bytearray)
+    stop: str | None = None
+
+
+def _watch(process: subprocess.Popen[bytes], session: Session, deadline: float) -> None:
+    lines: queue.Queue[bytes | None] = queue.Queue()
+    stdout = process.stdout
+    if stdout is None:
+        return
+    reader = threading.Thread(target=_pump, args=(stdout, lines), daemon=True)
+    reader.start()
+    while True:
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            session.stop = "timeout"
+            return
+        try:
+            line = lines.get(timeout=min(remaining, POLL_SECONDS))
+        except queue.Empty:
+            continue
+        if line is None:
+            return
+        if len(session.kept) + len(line) > STREAM_LIMIT:
+            session.stop = "too_large"
+            return
+        session.kept.extend(line)
+        tool = read_event(session.report, line.decode("utf-8", "replace"))
+        if tool is not None:
+            session.stop = "foreign"
+            return
+
+
+def _finish(process: subprocess.Popen[bytes], stopped: bool) -> int | None:
+    if not stopped:
+        try:
+            process.wait(timeout=EXIT_WAIT_SECONDS)
+        except subprocess.TimeoutExpired:
+            stopped = True
+    _kill_group(process)
+    try:
+        return process.wait(timeout=EXIT_WAIT_SECONDS)
+    except subprocess.TimeoutExpired:
+        return None
 
 
 def _message(report: Report, errors: str) -> str:
@@ -179,31 +274,36 @@ def _message(report: Report, errors: str) -> str:
     return text[:MESSAGE_LENGTH]
 
 
+def _has(text: str, markers: tuple[str, ...]) -> bool:
+    return any(marker in text for marker in markers)
+
+
 def _classify(
-    report: Report, errors: str, code: int | None, has_output: bool
+    report: Report, errors: str, code: int | None, output: Path
 ) -> tuple[ProviderStatus, str]:
     text = f"{report.status}\n{report.error}\n{errors}".lower()
-    if has_output:
-        return ProviderStatus.OK, ""
-    if any(marker in text for marker in QUOTA_MARKERS):
-        return ProviderStatus.QUOTA_EXHAUSTED, _message(report, errors)
-    if any(marker in text for marker in SAFETY_MARKERS):
-        return ProviderStatus.SAFETY_BLOCKED, _message(report, errors)
-    if any(marker in text for marker in AUTH_MARKERS):
-        return ProviderStatus.ERROR, NOT_SIGNED_IN
-    if code == 0:
-        return ProviderStatus.NO_OUTPUT, "agy finished without writing out.png"
-    return ProviderStatus.ERROR, _message(report, errors)
+    message = _message(report, errors)
+    regular = output.is_file() and not output.is_symlink()
+    has_output = regular and 0 < output.stat().st_size <= MAX_OUTPUT_BYTES
+    rules: list[tuple[bool, ProviderStatus, str]] = [
+        (output.is_symlink(), ProviderStatus.ERROR, NOT_REGULAR),
+        (_has(text, AUTH_MARKERS), ProviderStatus.ERROR, NOT_SIGNED_IN),
+        (_has(text, QUOTA_MARKERS), ProviderStatus.QUOTA_EXHAUSTED, message),
+        (_has(text, SAFETY_MARKERS), ProviderStatus.SAFETY_BLOCKED, message),
+        (not report.has_result, ProviderStatus.ERROR, NO_RESULT),
+        (has_output, ProviderStatus.OK, ""),
+        (code == 0, ProviderStatus.NO_OUTPUT, "agy finished without writing out.png"),
+    ]
+    found = ((status, label) for matched, status, label in rules if matched)
+    return next(found, (ProviderStatus.ERROR, message))
 
 
-def _communicate(process: subprocess.Popen[bytes], timeout: int) -> tuple[bytes, bytes, bool]:
-    try:
-        out, err = process.communicate(timeout=timeout + GRACE_SECONDS)
-        return out, err, False
-    except subprocess.TimeoutExpired:
-        os.killpg(process.pid, signal.SIGKILL)
-        out, err = process.communicate()
-        return out, err, True
+def _stopped_status(stop: str, report: Report, timeout: int) -> tuple[ProviderStatus, str]:
+    if stop == "foreign":
+        return ProviderStatus.FOREIGN_TOOL, f"agy used {report.foreign[-1]}, which is not allowed"
+    if stop == "timeout":
+        return ProviderStatus.TIMEOUT, f"agy did not finish in {timeout} s"
+    return ProviderStatus.ERROR, TOO_LARGE
 
 
 def run_edit(
@@ -213,45 +313,42 @@ def run_edit(
     with tempfile.TemporaryDirectory(prefix="glowly-task-") as temporary:
         work = Path(temporary)
         shutil.copyfile(photo, work / PHOTO_NAME)
+        session = Session(Report(work))
         started = time.monotonic()
-        process = subprocess.Popen(
-            edit_arguments(agy, task_text, timeout),
-            cwd=work,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            start_new_session=True,
-        )
-        out, err, timed_out = _communicate(process, timeout)
-        seconds = time.monotonic() - started
-        stream = out[:STREAM_LIMIT]
-        errors = err[:STREAM_LIMIT]
-        (keep / REPORT_NAME).write_bytes(stream)
-        (keep / ERRORS_NAME).write_bytes(errors)
-        report = read_report(stream.decode("utf-8", "replace"), work)
-        output = work / OUTPUT_NAME
-        has_output = output.is_file() and 0 < output.stat().st_size <= MAX_OUTPUT_BYTES
-        unexpected = tuple(
-            sorted(
-                path.name for path in work.iterdir() if path.name not in {PHOTO_NAME, OUTPUT_NAME}
+        with (keep / ERRORS_NAME).open("wb") as errors_file:
+            process = subprocess.Popen(
+                edit_arguments(agy, task_text, timeout),
+                cwd=work,
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=errors_file,
+                env=minimal_environment(),
+                start_new_session=True,
             )
-        )
+            _watch(process, session, started + timeout + GRACE_SECONDS)
+            code = _finish(process, session.stop is not None)
+        seconds = time.monotonic() - started
+        (keep / REPORT_NAME).write_bytes(bytes(session.kept))
+        errors = (keep / ERRORS_NAME).read_bytes()[:STREAM_LIMIT].decode("utf-8", "replace")
+        output = work / OUTPUT_NAME
+        known = {PHOTO_NAME, OUTPUT_NAME}
+        unexpected = tuple(sorted(path.name for path in work.iterdir() if path.name not in known))
+        if session.stop is not None:
+            status, message = _stopped_status(session.stop, session.report, timeout)
+        else:
+            status, message = _classify(session.report, errors, code, output)
         image = None
-        if has_output and not timed_out:
+        if status is ProviderStatus.OK:
             image = keep / OUTPUT_NAME
             shutil.copyfile(output, image)
-    if timed_out:
-        status, message = ProviderStatus.TIMEOUT, f"agy did not finish in {timeout} s"
-    else:
-        text = errors.decode("utf-8", "replace")
-        status, message = _classify(report, text, process.returncode, image is not None)
+    report = session.report
     return EditResult(
         status=status,
         image=image,
         seconds=seconds,
         model=report.model,
-        tools=report.tools,
-        foreign_tools=report.foreign,
+        tools=tuple(report.tools),
+        foreign_tools=tuple(report.foreign),
         unexpected_files=unexpected,
         total_tokens=report.total_tokens,
         message=message,

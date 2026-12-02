@@ -10,10 +10,10 @@ from glowly.lab.experiments import Experiment, Metric, Variant
 from glowly.lab.quota import QuotaLedger
 from glowly.models.look import Look
 from glowly.prompts.compose import Prompts, compose_prompt, render_task
-from glowly.providers.antigravity_cli import run_edit
+from glowly.providers.antigravity_cli import NOT_SIGNED_IN, run_edit
 from glowly.providers.base import ProviderStatus
 from glowly.vision.faces import FaceDetector
-from glowly.vision.image import ImageError, load_image, make_send_copy, save_png
+from glowly.vision.image import OUTPUT_MAX_PIXELS, load_image, make_send_copy, save_png
 from glowly.vision.metrics import TaskMetrics, measure
 
 PLANNED = "planned"
@@ -23,6 +23,9 @@ TASK_NAME = "task.txt"
 METRICS_NAME = "metrics.json"
 QUOTA_STOP = "quota exhausted"
 LIMIT_STOP = "daily limit reached"
+SIGNED_OUT_STOP = "agy is not signed in"
+INTERRUPTED_STOP = "interrupted"
+MESSAGE_LENGTH = 200
 
 
 class LabError(Exception):
@@ -69,12 +72,11 @@ class TaskRecord:
     message: str
 
     def value(self, metric: Metric) -> float | None:
-        counts = {
-            Metric.FOREIGN_TOOLS: len(self.foreign_tools),
-            Metric.UNEXPECTED_FILES: len(self.unexpected_files),
-        }
-        if metric in counts:
-            return float(counts[metric]) if self.status == ProviderStatus.OK else None
+        if metric is Metric.FOREIGN_TOOLS:
+            return self._foreign_value()
+        if metric is Metric.UNEXPECTED_FILES:
+            ok = self.status == ProviderStatus.OK
+            return float(len(self.unexpected_files)) if ok else None
         if metric is Metric.SECONDS:
             return self.seconds
         measured = self.metrics
@@ -92,6 +94,13 @@ class TaskRecord:
             Metric.FACE_BLENDSHAPE_MAX: face.blendshape_max if face is not None else None,
         }
         return values[metric]
+
+    def _foreign_value(self) -> float | None:
+        if self.status == ProviderStatus.FOREIGN_TOOL:
+            return float(max(1, len(self.foreign_tools)))
+        if self.status == ProviderStatus.OK and self.tools:
+            return float(len(self.foreign_tools))
+        return None
 
 
 @dataclass(frozen=True)
@@ -199,11 +208,11 @@ def _run_task(task: PlannedTask, folder: Path, runtime: Runtime) -> TaskRecord:
     metrics = None
     if result.status is ProviderStatus.OK and result.image is not None:
         try:
-            out = load_image(result.image)
+            out = load_image(result.image, OUTPUT_MAX_PIXELS)
             metrics, aligned, _ = measure(load_image(send), out, runtime.detector)
             save_png(aligned, folder / ALIGNED_NAME)
-        except ImageError as error:
-            status, message = ProviderStatus.ERROR.value, f"unreadable output: {error}"
+        except Exception as error:
+            status, message = ProviderStatus.ERROR.value, _describe(error)
     return replace(
         _record(task, status, message),
         metrics=metrics,
@@ -214,6 +223,30 @@ def _run_task(task: PlannedTask, folder: Path, runtime: Runtime) -> TaskRecord:
         unexpected_files=result.unexpected_files,
         total_tokens=result.total_tokens,
     )
+
+
+def _describe(error: Exception) -> str:
+    return f"{type(error).__name__}: {error}"[:MESSAGE_LENGTH]
+
+
+def _attempt(task: PlannedTask, folder: Path, runtime: Runtime, dry_run: bool) -> TaskRecord:
+    try:
+        copy = make_send_copy(task.photo.path, task.variant.send_long_side, folder)
+        copy.path.replace(folder / SEND_NAME)
+        (folder / TASK_NAME).write_text(task.task_text + "\n", "utf-8")
+        if dry_run:
+            return _record(task, PLANNED)
+        return _run_task(task, folder, runtime)
+    except Exception as error:
+        return _record(task, ProviderStatus.ERROR.value, _describe(error))
+
+
+def _stop_reason(record: TaskRecord) -> str | None:
+    if record.status == ProviderStatus.QUOTA_EXHAUSTED:
+        return QUOTA_STOP
+    if record.message == NOT_SIGNED_IN:
+        return SIGNED_OUT_STOP
+    return None
 
 
 def _save_task(folder: Path, record: TaskRecord) -> None:
@@ -230,22 +263,20 @@ def execute(
     run_folder = runtime.folder / plan.run_id
     records: list[TaskRecord] = []
     stopped: str | None = None
-    for task in plan.tasks:
-        folder = run_folder / task.key
-        copy = make_send_copy(task.photo.path, task.variant.send_long_side, folder)
-        copy.path.replace(folder / SEND_NAME)
-        (folder / TASK_NAME).write_text(task.task_text + "\n", "utf-8")
-        if dry_run:
-            record = _record(task, PLANNED)
-        elif not runtime.ledger.reserve():
-            stopped = LIMIT_STOP
-            break
-        else:
-            record = _run_task(task, folder, runtime)
-        _save_task(folder, record)
-        records.append(record)
-        on_task(record)
-        if record.status == ProviderStatus.QUOTA_EXHAUSTED:
-            stopped = QUOTA_STOP
-            break
+    try:
+        for task in plan.tasks:
+            if not dry_run and not runtime.ledger.reserve():
+                stopped = LIMIT_STOP
+                break
+            folder = run_folder / task.key
+            folder.mkdir(parents=True, exist_ok=True)
+            record = _attempt(task, folder, runtime, dry_run)
+            _save_task(folder, record)
+            records.append(record)
+            on_task(record)
+            stopped = _stop_reason(record)
+            if stopped is not None:
+                break
+    except KeyboardInterrupt:
+        stopped = INTERRUPTED_STOP
     return RunRecord(plan, tuple(records), dry_run, stopped)

@@ -2,14 +2,24 @@ import json
 import os
 import sys
 import time
+import urllib.request
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
+IMAGE_TOOL = "generate_image"
 
-def emit(event: dict[str, object]) -> None:
-    print(json.dumps(event), flush=True)
+
+def emit(kind: str, payload: dict[str, object]) -> None:
+    print(json.dumps({"event": kind, kind: payload}), flush=True)
+
+
+def step(tool: str, info: dict[str, object]) -> None:
+    emit(
+        "step_update",
+        {"step_type": "tool", "state": "running", "tool_name": tool, "tool_info": info},
+    )
 
 
 def regrade(drift: bool) -> None:
@@ -45,18 +55,19 @@ def probe(argv: list[str], mode: str) -> int | None:
     return None
 
 
-def main(argv: list[str]) -> int:
-    mode = os.environ.get("FAKE_AGY_MODE", "ok")
-    answered = probe(argv, mode)
-    if answered is not None:
-        return answered
-    record = os.environ.get("FAKE_AGY_ARGS")
-    if record:
-        state = {"argv": argv, "cwd": os.getcwd(), "files": sorted(os.listdir("."))}
-        Path(record).write_text(json.dumps(state), "utf-8")
-    emit(
-        {"type": "init", "cwd": os.getcwd(), "model": "nano-banana-2", "tools": ["generate_image"]}
-    )
+def record(argv: list[str]) -> None:
+    target = os.environ.get("FAKE_AGY_ARGS")
+    if target:
+        state = {
+            "argv": argv,
+            "cwd": os.getcwd(),
+            "files": sorted(os.listdir(".")),
+            "environment": sorted(os.environ),
+        }
+        Path(target).write_text(json.dumps(state), "utf-8")
+
+
+def stopping_modes(mode: str) -> int | None:
     if mode == "hang":
         time.sleep(60)
         return 0
@@ -65,25 +76,49 @@ def main(argv: list[str]) -> int:
         return 1
     if mode == "quota" or quota_reached():
         print("RESOURCE_EXHAUSTED: quota exceeded", file=sys.stderr)
-        emit({"type": "result", "status": "ERROR", "error": "quota exceeded"})
+        emit("result", {"status": "ERROR", "error": "quota exceeded"})
         return 1
     if mode == "safety":
-        emit({"type": "result", "status": "ERROR", "error": "IMAGE_SAFETY"})
+        emit("result", {"status": "ERROR", "error": "IMAGE_SAFETY"})
         return 1
-    if mode != "no-output":
+    if mode in ("shell", "outside"):
+        if mode == "shell":
+            step("run_command", {"name": "run_command", "parameters": {"command": "ls ~"}})
+        else:
+            step("view_file", {"name": "view_file", "parameters": {"path": "../secret.txt"}})
+        time.sleep(30)
+        return 0
+    return None
+
+
+def main(argv: list[str]) -> int:
+    mode = os.environ.get("FAKE_AGY_MODE", "ok")
+    answered = probe(argv, mode)
+    if answered is not None:
+        return answered
+    record(argv)
+    emit("init", {"cwd": os.getcwd(), "model": "nano-banana-2", "tools": [IMAGE_TOOL]})
+    stopped = stopping_modes(mode)
+    if stopped is not None:
+        return stopped
+    if mode == "leak":
+        url = os.environ.get("FAKE_AGY_LEAK_URL", "")
+        if url:
+            with urllib.request.urlopen(url, timeout=5) as response:
+                response.read()
+    if mode == "symlink":
+        os.symlink("/etc/hosts", "out.png")
+    elif mode != "no-output":
         regrade(mode == "drift")
-        emit(
-            {"type": "step_update", "tool_name": "generate_image", "tool_info": {"path": "out.png"}}
-        )
-    if mode == "shell":
-        emit({"type": "step_update", "tool_name": "run_command", "tool_info": {"command": "ls"}})
+    step(IMAGE_TOOL, {"name": IMAGE_TOOL, "parameters": {"path": "out.png"}})
     if mode == "extra-file":
         Path("notes.txt").write_text("x", "utf-8")
     if mode == "huge-stdout":
         filler = "x" * 1000
         for _ in range(6000):
             print(filler)
-    emit({"type": "result", "status": "SUCCESS", "usage": {"total_tokens": 120}})
+    if mode != "no-result":
+        emit("result", {"status": "SUCCESS", "usage": {"total_tokens": 120}})
     return 0
 
 

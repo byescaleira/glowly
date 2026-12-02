@@ -5,6 +5,7 @@ from pathlib import Path
 
 class ProviderStatus(StrEnum):
     OK = "ok"
+    FOREIGN_TOOL = "foreign_tool"
     QUOTA_EXHAUSTED = "quota_exhausted"
     SAFETY_BLOCKED = "safety_blocked"
     NO_OUTPUT = "no_output"

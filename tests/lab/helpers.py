@@ -23,6 +23,9 @@ PHOTOS = (
     ("01-closeup-beach", "closeup", "beach", 1),
     ("02-medium-street_day", "medium", "street_day", 1),
     ("03-environmental-nature", "environmental", "nature", 0),
+    ("04-full_body-beach", "full_body", "beach", 1),
+    ("05-group-event", "group", "event", 3),
+    ("06-closeup-studio", "closeup", "studio", 1),
 )
 
 
@@ -81,8 +84,8 @@ class Bench:
     ledger: QuotaLedger
 
 
-def bench(root: Path, limit: int = 20) -> Bench:
+def bench(root: Path, limit: int = 20, mode: str = "ok", **settings: str) -> Bench:
     ledger = QuotaLedger(root / "state" / "quota.json", limit, today=lambda: date(2026, 12, 2))
-    agy = make_fake_agy(root / "bin")
+    agy = make_fake_agy(root / "bin", mode, **settings)
     runtime = Runtime(agy=agy, ledger=ledger, folder=root / "lab", detector=None, timeout=60)
     return Bench(runtime, ledger)

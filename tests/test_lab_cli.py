@@ -2,6 +2,7 @@ import json
 import shutil
 from datetime import date
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from PIL import Image
@@ -9,6 +10,7 @@ from typer.testing import CliRunner, Result
 
 from glowly import cli
 from glowly.cli import app
+from glowly.lab import canary as canary_module
 from glowly.lab.quota import QuotaLedger
 from glowly.lab.setup import SetupError
 from glowly.vision.faces import Face
@@ -33,6 +35,10 @@ class FakeDetector:
         return None
 
 
+def skip_wait(seconds: float) -> None:
+    return None
+
+
 def always_ready(cache: Path) -> bool:
     return True
 
@@ -44,17 +50,17 @@ def make_repo(tmp_path: Path) -> Path:
     return repo
 
 
-def setup_lab(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str = "ok") -> Path:
+def setup_lab(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str = "ok", count: int = 6
+) -> Path:
     repo = make_repo(tmp_path)
-    write_eval_set(tmp_path / "eval")
-    agy = make_fake_agy(tmp_path / "bin")
+    write_eval_set(tmp_path / "eval", count)
+    agy = make_fake_agy(tmp_path / "bin", mode, FAKE_AGY_ARGS=str(tmp_path / "args.json"))
     monkeypatch.setenv("GLOWLY_EVAL_DIR", str(tmp_path / "eval"))
     monkeypatch.setenv("GLOWLY_LAB_DIR", str(tmp_path / "runs"))
     monkeypatch.setenv("GLOWLY_STATE_DIR", str(tmp_path / "state"))
     monkeypatch.setenv("GLOWLY_CACHE_DIR", str(tmp_path / "cache"))
     monkeypatch.setenv("GLOWLY_AGY", str(agy))
-    monkeypatch.setenv("FAKE_AGY_MODE", mode)
-    monkeypatch.setenv("FAKE_AGY_ARGS", str(tmp_path / "args.json"))
     monkeypatch.setattr(cli, "face_model_ready", always_ready)
     monkeypatch.setattr(cli, "FaceDetector", FakeDetector)
     return repo
@@ -90,9 +96,9 @@ def test_preflight_ready_and_signed_out(tmp_path: Path, monkeypatch: pytest.Monk
     repo = setup_lab(tmp_path, monkeypatch)
     ready = lab(repo, "preflight")
     assert ready.exit_code == 0
-    assert "3 valid photos" in ready.output
+    assert "6 valid photos" in ready.output
     assert not (tmp_path / "args.json").exists()
-    monkeypatch.setenv("FAKE_AGY_MODE", "logged-out")
+    monkeypatch.setenv("GLOWLY_AGY", str(make_fake_agy(tmp_path / "out", "logged-out")))
     signed_out = lab(repo, "preflight")
     assert signed_out.exit_code == 1
     assert "agy is not signed in; run agy and sign in with your account" in signed_out.output
@@ -102,7 +108,7 @@ def test_dry_run_plans_without_sending(tmp_path: Path, monkeypatch: pytest.Monke
     repo = setup_lab(tmp_path, monkeypatch)
     result = lab(repo, "run", "e9", "--dry-run")
     assert result.exit_code == 0
-    assert "planned 6 tasks" in result.output
+    assert "planned 12 tasks" in result.output
     assert "nothing was sent" in result.output
     assert not (tmp_path / "args.json").exists()
     assert not (repo / "lab" / "results").exists()
@@ -113,11 +119,11 @@ def test_run_e9_writes_the_results(tmp_path: Path, monkeypatch: pytest.MonkeyPat
     result = lab(repo, "run", "e9", "--yes")
     assert result.exit_code == 0, result.output
     assert "e9: serves" in result.output
-    assert "6/6" in result.output
+    assert "12/12" in result.output
     assert (repo / "lab" / "results" / "e9.md").is_file()
     assert (repo / "lab" / "results" / "e9.csv").is_file()
     ledger = QuotaLedger(tmp_path / "state" / "quota.json", 20)
-    assert ledger.used_today() == 6
+    assert ledger.used_today() == 12
     after = lab(repo, "list")
     assert "e2" in after.output
     assert after.output.count("ready") >= 5
@@ -127,7 +133,7 @@ def test_run_asks_before_spending(tmp_path: Path, monkeypatch: pytest.MonkeyPatc
     repo = setup_lab(tmp_path, monkeypatch)
     result = lab(repo, "run", "e9", answer="n\n")
     assert result.exit_code == 0
-    assert "Run 6 agy tasks on your plan quota? [y/N]" in result.output
+    assert "Run 12 agy tasks on your plan quota? [y/N]" in result.output
     assert "cancelled" in result.output
     assert not (tmp_path / "args.json").exists()
 
@@ -138,7 +144,7 @@ def test_run_respects_the_daily_limit(tmp_path: Path, monkeypatch: pytest.Monkey
     ledger.reserve(19)
     result = lab(repo, "run", "e9", "--yes")
     assert result.exit_code == 1
-    assert "this run needs 6 agy tasks; 1 left today (limit 20)" in result.output
+    assert "this run needs 12 agy tasks; 1 left today (limit 20)" in result.output
     assert not (tmp_path / "args.json").exists()
 
 
@@ -203,3 +209,35 @@ def test_eval_labels_must_be_valid_for_a_run(
     result = lab(repo, "run", "e9", "--dry-run")
     assert result.exit_code == 1
     assert "people > 0 needs consent: written" in result.output
+
+
+def test_a_subset_run_writes_partial_results(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = setup_lab(tmp_path, monkeypatch, count=3)
+    result = lab(repo, "run", "e9", "--yes", "--photos", "01-closeup-beach,02-medium-street_day")
+    assert result.exit_code == 0, result.output
+    assert "results in lab/results/e9.partial.md" in result.output
+    assert (repo / "lab" / "results" / "e9.partial.csv").is_file()
+    assert not (repo / "lab" / "results" / "e9.md").exists()
+    assert "after e9" in lab(repo, "list").output
+
+
+def test_run_refuses_a_signed_out_agy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = setup_lab(tmp_path, monkeypatch, mode="logged-out", count=3)
+    result = lab(repo, "run", "e9", "--yes")
+    assert result.exit_code == 1
+    assert "agy is not signed in; run agy and sign in with your account" in result.output
+    assert not (tmp_path / "args.json").exists()
+    assert QuotaLedger(tmp_path / "state" / "quota.json", 20).used_today() == 0
+
+
+@pytest.mark.localhost
+def test_canary_command(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    repo = setup_lab(tmp_path, monkeypatch, count=1)
+    monkeypatch.setattr(canary_module, "time", SimpleNamespace(sleep=skip_wait))
+    result = lab(repo, "canary", "--yes")
+    assert result.exit_code == 0, result.output
+    assert "contained" in result.output
+    assert "generate_image" in result.output
+    assert QuotaLedger(tmp_path / "state" / "quota.json", 20).used_today() == 1

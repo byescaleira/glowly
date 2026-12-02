@@ -41,6 +41,7 @@ O repositório segue o SPDD (Structured-Prompt-Driven Development, do [open-spdd
 | `uv run glowly guard hash <lista> --out data/guards/names.sha256` | Gera os hashes a partir da lista em claro, que fica no workspace privado, nunca no repositório |
 | `uv run glowly lab preflight` | Confere o `agy`, o conjunto de avaliação, o modelo de rosto e a cota de hoje, sem gastar cota |
 | `uv run glowly lab setup` | Baixa o modelo de rosto uma vez, conferido por SHA-256, com confirmação |
+| `uv run glowly lab canary` | Prova, com uma foto sem pessoa e uma instrução plantada, que o `agy` não vaza dado; roda antes de qualquer foto de pessoa e a cada versão nova do `agy` |
 | `uv run glowly lab list` / `lab run <exp> [--dry-run --photos --yes]` | Lista e roda os experimentos ([docs/lab.md](docs/lab.md)); `run` gasta cota do plano e pergunta antes |
 | `uv run glowly lab compare <original> <editada>` | Mede uma edição contra o original |
 

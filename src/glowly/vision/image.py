@@ -10,6 +10,9 @@ from numpy.typing import NDArray
 from PIL import Image, ImageCms, ImageOps
 
 MAX_PIXELS = 100_000_000
+OUTPUT_MAX_PIXELS = 40_000_000
+SIXTEEN_BIT_MODES = frozenset({"I;16", "I;16B", "I;16L", "I"})
+SIXTEEN_BIT_MAX = 65535.0
 JPEG_QUALITY = 95
 SEND_NAME = "photo.jpg"
 ORIENTATION_TAG = 0x0112
@@ -36,14 +39,22 @@ class SendCopy:
     sha256: str
 
 
-def _open(path: Path) -> Image.Image:
+def _open(path: Path, max_pixels: int) -> Image.Image:
     try:
         image = Image.open(path)
     except (OSError, ValueError, Image.DecompressionBombError) as error:
         raise ImageError(f"{path.name} is not a readable image") from error
-    if image.width * image.height > MAX_PIXELS:
-        raise ImageError("image is larger than 100 megapixels")
+    if image.width * image.height > max_pixels:
+        image.close()
+        raise ImageError(f"image is larger than {max_pixels // 1_000_000} megapixels")
     return image
+
+
+def _eight_bit(image: Image.Image) -> Image.Image:
+    if image.mode not in SIXTEEN_BIT_MODES:
+        return image
+    values = np.asarray(image, dtype=np.float32) / SIXTEEN_BIT_MAX
+    return Image.fromarray(np.clip(values * 255.0 + 0.5, 0, 255).astype(np.uint8), "L")
 
 
 def _to_srgb(image: Image.Image) -> Image.Image:
@@ -65,20 +76,20 @@ def srgb_icc() -> bytes:
     return SRGB.tobytes()
 
 
-def open_rgb(path: Path) -> Image.Image:
-    image = _open(path)
-    try:
-        upright = ImageOps.exif_transpose(image)
-        upright.load()
-    except (OSError, ValueError) as error:
-        raise ImageError(f"{path.name} is not a readable image") from error
-    return _to_srgb(upright)
+def open_rgb(path: Path, max_pixels: int = MAX_PIXELS) -> Image.Image:
+    with _open(path, max_pixels) as image:
+        try:
+            upright = ImageOps.exif_transpose(image)
+            upright.load()
+        except (OSError, ValueError) as error:
+            raise ImageError(f"{path.name} is not a readable image") from error
+    return _to_srgb(_eight_bit(upright))
 
 
 def image_size(path: Path) -> tuple[int, int]:
-    image = _open(path)
-    width, height = image.size
-    orientation = image.getexif().get(ORIENTATION_TAG)
+    with _open(path, MAX_PIXELS) as image:
+        width, height = image.size
+        orientation = image.getexif().get(ORIENTATION_TAG)
     return (height, width) if orientation in SWAPPED_ORIENTATIONS else (width, height)
 
 
@@ -90,8 +101,8 @@ def to_uint8(image: Float) -> NDArray[np.uint8]:
     return np.clip(image * 255.0 + 0.5, 0, 255).astype(np.uint8)
 
 
-def load_image(path: Path) -> Float:
-    return to_float(open_rgb(path))
+def load_image(path: Path, max_pixels: int = MAX_PIXELS) -> Float:
+    return to_float(open_rgb(path, max_pixels))
 
 
 def make_send_copy(path: Path, long_side: int, folder: Path) -> SendCopy:

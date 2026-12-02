@@ -1,9 +1,9 @@
 import re
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Self
 
-from pydantic import Field, StringConstraints, ValidationError
+from pydantic import Field, StringConstraints, ValidationError, model_validator
 
 from glowly.catalog.issues import ValidationIssue, issues_from_validation_error
 from glowly.catalog.loader import read_yaml
@@ -80,6 +80,18 @@ class Experiment(Frozen):
     after: tuple[Annotated[str, StringConstraints(pattern=EXPERIMENT_ID)], ...] = ()
     requires: Text | None = None
     min_completed_share: Unit = 2 / 3
+
+    @model_validator(mode="after")
+    def _unique_names(self) -> Self:
+        groups = {
+            "variant names": [variant.name for variant in self.variants],
+            "looks": list(self.looks),
+            "criteria names": [criterion.name for criterion in self.criteria],
+        }
+        for label, names in groups.items():
+            if len(set(names)) != len(names):
+                raise ValueError(f"{label} must be unique")
+        return self
 
     @property
     def planned_tasks(self) -> int:

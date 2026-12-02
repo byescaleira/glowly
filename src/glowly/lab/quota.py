@@ -1,7 +1,9 @@
+import fcntl
 import json
 import os
 import tempfile
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 from datetime import date, timedelta
 from pathlib import Path
@@ -53,12 +55,23 @@ class QuotaLedger:
     def remaining(self) -> int:
         return max(0, self.limit - self.used_today())
 
+    @contextmanager
+    def _locked(self) -> Generator[None]:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        with (self.path.parent / f"{self.path.name}.lock").open("a") as handle:
+            fcntl.flock(handle, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+
     def reserve(self, count: int = 1) -> bool:
-        counts = self._read()
-        day = self.today().isoformat()
-        used = counts.get(day, 0)
-        if used + count > self.limit:
-            return False
-        counts[day] = used + count
-        self._write(counts)
-        return True
+        with self._locked():
+            counts = self._read()
+            day = self.today().isoformat()
+            used = counts.get(day, 0)
+            if used + count > self.limit:
+                return False
+            counts[day] = used + count
+            self._write(counts)
+            return True

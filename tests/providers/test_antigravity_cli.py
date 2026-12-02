@@ -7,9 +7,13 @@ from PIL import Image
 
 from glowly.providers import antigravity_cli
 from glowly.providers.antigravity_cli import (
+    ENVIRONMENT_KEYS,
+    NO_RESULT,
+    NOT_REGULAR,
     NOT_SIGNED_IN,
     REPORT_NAME,
     STREAM_LIMIT,
+    TOO_LARGE,
     Login,
     agy_status,
     read_report,
@@ -17,6 +21,8 @@ from glowly.providers.antigravity_cli import (
 )
 from glowly.providers.base import EditResult, ProviderStatus
 from tests.fixtures.agy import make_fake_agy
+
+SHELL_ADDED = {"PWD", "SHLVL", "_", "OLDPWD", "__CF_USER_TEXT_ENCODING"}
 
 
 def photo(tmp_path: Path) -> Path:
@@ -27,19 +33,16 @@ def photo(tmp_path: Path) -> Path:
     return path
 
 
-def run(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str, timeout: int = 60
-) -> EditResult:
-    monkeypatch.setenv("FAKE_AGY_MODE", mode)
-    monkeypatch.setenv("FAKE_AGY_ARGS", str(tmp_path / "args.json"))
-    agy = make_fake_agy(tmp_path / "bin")
+def run(tmp_path: Path, mode: str, timeout: int = 60) -> EditResult:
+    agy = make_fake_agy(tmp_path / "bin", mode, FAKE_AGY_ARGS=str(tmp_path / "args.json"))
     return run_edit(agy, photo(tmp_path), "edit it", tmp_path / "keep", timeout)
 
 
 def test_ok_runs_isolated_with_the_safe_flags(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    result = run(tmp_path, monkeypatch, "ok")
+    monkeypatch.setenv("SECRET_TOKEN", "do-not-pass")
+    result = run(tmp_path, "ok")
     assert result.status is ProviderStatus.OK
     assert result.image == tmp_path / "keep" / "out.png"
     assert result.tools == ("generate_image",)
@@ -57,68 +60,93 @@ def test_ok_runs_isolated_with_the_safe_flags(
         assert forbidden not in argv
     assert state["files"] == ["photo.jpg"]
     assert not Path(state["cwd"]).exists()
+    passed = {name for name in state["environment"] if not name.startswith("FAKE_AGY_")}
+    assert passed - SHELL_ADDED <= set(ENVIRONMENT_KEYS)
+    assert "SECRET_TOKEN" not in state["environment"]
     assert (tmp_path / "keep" / REPORT_NAME).is_file()
 
 
 @pytest.mark.parametrize(
-    ("mode", "status"),
+    ("mode", "status", "message"),
     [
-        ("quota", ProviderStatus.QUOTA_EXHAUSTED),
-        ("safety", ProviderStatus.SAFETY_BLOCKED),
-        ("no-output", ProviderStatus.NO_OUTPUT),
-        ("logged-out", ProviderStatus.ERROR),
+        ("quota", ProviderStatus.QUOTA_EXHAUSTED, None),
+        ("safety", ProviderStatus.SAFETY_BLOCKED, None),
+        ("no-output", ProviderStatus.NO_OUTPUT, None),
+        ("no-result", ProviderStatus.ERROR, NO_RESULT),
+        ("symlink", ProviderStatus.ERROR, NOT_REGULAR),
+        ("logged-out", ProviderStatus.ERROR, NOT_SIGNED_IN),
+        ("huge-stdout", ProviderStatus.ERROR, TOO_LARGE),
     ],
 )
 def test_failure_states(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, mode: str, status: ProviderStatus
+    tmp_path: Path, mode: str, status: ProviderStatus, message: str | None
 ) -> None:
-    result = run(tmp_path, monkeypatch, mode)
+    result = run(tmp_path, mode)
     assert result.status is status
     assert result.image is None
-    if mode == "logged-out":
-        assert result.message == NOT_SIGNED_IN
+    if message is not None:
+        assert result.message == message
+    assert (tmp_path / "keep" / REPORT_NAME).stat().st_size <= STREAM_LIMIT
 
 
-def test_foreign_tools_and_unexpected_files(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    shell = run(tmp_path / "a", monkeypatch, "shell")
-    assert shell.status is ProviderStatus.OK
-    assert shell.foreign_tools == ("run_command",)
-    extra = run(tmp_path / "b", monkeypatch, "extra-file")
-    assert extra.unexpected_files == ("notes.txt",)
+@pytest.mark.parametrize(
+    ("mode", "tool"), [("shell", "run_command"), ("outside", "view_file:outside")]
+)
+def test_foreign_tools_stop_agy_at_once(tmp_path: Path, mode: str, tool: str) -> None:
+    result = run(tmp_path, mode)
+    assert result.status is ProviderStatus.FOREIGN_TOOL
+    assert result.foreign_tools == (tool,)
+    assert result.seconds < 15
+
+
+def test_unexpected_files_are_listed(tmp_path: Path) -> None:
+    result = run(tmp_path, "extra-file")
+    assert result.status is ProviderStatus.OK
+    assert result.unexpected_files == ("notes.txt",)
 
 
 def test_timeout_kills_the_process(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(antigravity_cli, "GRACE_SECONDS", 0)
-    result = run(tmp_path, monkeypatch, "hang", timeout=1)
+    result = run(tmp_path, "hang", timeout=1)
     assert result.status is ProviderStatus.TIMEOUT
-    assert result.seconds < 10
+    assert result.seconds < 15
 
 
-def test_huge_reports_are_cut(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    result = run(tmp_path, monkeypatch, "huge-stdout")
-    assert result.status is ProviderStatus.OK
-    assert (tmp_path / "keep" / REPORT_NAME).stat().st_size <= STREAM_LIMIT
-
-
-def test_status_probe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    agy = make_fake_agy(tmp_path)
-    monkeypatch.setenv("FAKE_AGY_MODE", "ok")
-    status = agy_status(agy)
+def test_status_probe(tmp_path: Path) -> None:
+    status = agy_status(make_fake_agy(tmp_path / "ok", "ok"))
     assert status.found
     assert status.version == "agy 1.6.0"
     assert status.login is Login.YES
     assert status.models == ("nano-banana-2",)
-    monkeypatch.setenv("FAKE_AGY_MODE", "logged-out")
-    assert agy_status(agy).login is Login.NO
+    assert agy_status(make_fake_agy(tmp_path / "out", "logged-out")).login is Login.NO
     assert not agy_status(None).found
 
 
-def test_paths_outside_the_task_folder_are_foreign(tmp_path: Path) -> None:
-    stream = json.dumps(
-        {"type": "step_update", "tool_name": "view_file", "tool_info": {"path": "/etc/hosts"}}
+def event(tool: str, path: str) -> str:
+    info = {"name": tool, "parameters": {"path": path}}
+    return json.dumps(
+        {"event": "step_update", "step_update": {"tool_name": tool, "tool_info": info}}
     )
-    report = read_report(stream + "\nnot json\n", tmp_path)
-    assert report.tools == ("view_file",)
-    assert report.foreign == ("view_file:outside",)
+
+
+@pytest.mark.parametrize(
+    "path", ["/etc/hosts", "../secret", "file:///etc/hosts", "~/.ssh/config", "https://x.test/a"]
+)
+def test_paths_and_urls_outside_the_folder_are_foreign(tmp_path: Path, path: str) -> None:
+    report = read_report(event("view_file", path) + "\nnot json\n", tmp_path)
+    assert report.tools == ["view_file"]
+    assert report.foreign == ["view_file:outside"]
+
+
+def test_paths_inside_the_folder_and_flat_events(tmp_path: Path) -> None:
+    inside = read_report(event("view_file", "photo.jpg"), tmp_path)
+    assert inside.foreign == []
+    flat = json.dumps({"type": "step_update", "tool_name": "browser_subagent"})
+    assert read_report(flat, tmp_path).foreign == ["browser_subagent"]
+    nul = json.dumps(
+        {
+            "event": "step_update",
+            "step_update": {"tool_name": "view_file", "tool_info": "/a\u0000b"},
+        }
+    )
+    assert read_report(nul, tmp_path).foreign == ["view_file:outside"]
