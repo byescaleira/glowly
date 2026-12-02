@@ -23,12 +23,14 @@ No modo `faithful`, essa textura nunca chega ao resultado: a grade bilateral apr
 
 - Meça a saída do modelo (etapa P8) na escala em que a grade aprende:
   - as duas imagens reduzidas a 256 px no lado maior;
-  - o SSIM de gradiente por pixel para a composição, as manchas novas e a estrutura do rosto, do cabelo e da roupa;
+  - o termo de contraste e estrutura do SSIM sobre a luminância, por pixel, depois de uma suavização de σ 1 px, com janela gaussiana de σ 1,5 e piso de ruído de 0,02, para a composição, as manchas novas e a estrutura do rosto, do cabelo e da roupa. O termo ignora a média local, que a grade muda, e o piso faz a textura fraca redesenhada nas áreas lisas valer como igual;
   - mais o enquadramento, os landmarks, a expressão e a sobreposição (IoU) das máscaras de cabelo, roupa e corpo.
 
   Os números iniciais são os do brief: 0,80, 0,90, 0,85, 0,92, 0,95, 0,97, manchas de até 0,5% da área e 60% de pixels válidos. Eles vivem em `data/rules/qc.yaml`.
 - Meça a imagem final (etapa P11) contra o original no detalhe, com os mesmos limiares do brief e a análise em até 2048 px no lado maior. Antes da comparação, aplique uma suavização do tamanho do grão do look, para que o grão de filme não reprove a foto nem esconda uma mudança. Uma reprovação aqui é bug: nenhuma imagem editada é gravada.
 - Os limiares das duas escalas são iniciais. A F8 os corrige pela taxa de aprovação do usuário (constituição, regra 8).
+
+Na geração, o SSIM de gradiente que este ADR previa para a escala grossa reprovou a saída sintética no formato do E9, mesmo suavizado: composição 0,84, três manchas falsas e roupa 0,56. O termo de contraste e estrutura passou nela, com composição 0,89 e roupa 0,97, e reprovou o disco novo, a metade trocada e o rosto deslocado. Numa textura redesenhada com SSIM de gradiente fino de 0,30, a composição ficava em 0,82, rente ao limiar, e foi a 0,95 com a suavização de σ 1 px. A troca e a suavização entraram por `spdd-prompt-update` antes do merge da `GLW-003`, com o ok do usuário.
 
 ## Consequências
 

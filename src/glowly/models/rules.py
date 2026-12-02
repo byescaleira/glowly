@@ -121,6 +121,8 @@ class RegionThresholds(Frozen):
 
 class ModelThresholds(Frozen):
     coarse_long_side: Annotated[int, Field(ge=64, le=2048)]
+    coarse_floor: Share
+    coarse_blur: Annotated[float, Field(ge=0.0, le=8.0)]
     frame: FrameThresholds
     face_nme: Positive
     face_blendshape: Positive

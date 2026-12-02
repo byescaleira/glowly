@@ -86,3 +86,5 @@ class PromptOptions(Frozen):
     vocabulary: Vocabulary = Vocabulary.DESCRIPTIVE
     degree: Degree = Degree.MODERATE
     aspect_hint: bool = True
+    reframe: bool = False
+    correction: Line | None = None

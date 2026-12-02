@@ -331,7 +331,7 @@ classDiagram
 
 2. **Decisões:**
    - **Escopo, tentativas e HEIC:** decididos pelo usuário na parada 1, em 2026-12-02. O padrão de `max_attempts` é 3, como o brief, e não 1. O `--from-model` força 1, porque a saída já existe.
-   - **Checagem em duas escalas:** a saída do modelo é medida em 256 px no lado maior, com os números do brief como valores iniciais. O resultado é medido contra o original no detalhe, com uma suavização do tamanho do grão. A alternativa descartada é manter a escala fina, que reprovaria todas as saídas do E9. ADR: [0010](../../docs/adr/0010-check-the-model-output-at-the-transfer-scale.md).
+   - **Checagem em duas escalas:** a saída do modelo é medida em 256 px no lado maior, pelo termo de contraste e estrutura do SSIM com piso de ruído, com os números do brief como valores iniciais. O resultado é medido contra o original no detalhe, com uma suavização do tamanho do grão. A alternativa descartada é manter a escala fina, que reprovaria todas as saídas do E9. ADR: [0010](../../docs/adr/0010-check-the-model-output-at-the-transfer-scale.md).
    - **Espaço de trabalho, leitura e gravação:** Display P3 linear em float32, gravado no formato e no perfil do original. A HEIC passa pelo `sips` do macOS, e os modos com IA levam o termo do IPTC. A alternativa descartada é o sRGB de 8 bits da F2, que corta a gama das fotos de iPhone. ADR: [0011](../../docs/adr/0011-write-the-output-like-the-original-and-mark-ai-edits.md).
      - Um perfil é de matriz quando tem as tags `rXYZ`, `gXYZ`, `bXYZ`, `rTRC`, `gTRC` e `bTRC`. As curvas podem ser `curv` (0 entradas: identidade; 1: gama em u8Fixed8; n: tabela de 16 bits interpolada) ou `para` (funções 0 a 4 da especificação ICC). As colorantes vêm em D50: a tag `chad` é invertida quando existe, e senão vale a adaptação de Bradford de D50 para D65.
      - Os outros perfis (tabela, CMYK, cinza) passam pelo `ImageCms` para sRGB, e uma foto sem perfil é sRGB.
@@ -370,7 +370,7 @@ classDiagram
 
      A afim global sem posto cheio (`numpy.linalg.matrix_rank` < 4 nas amostras) é o "ajuste mal condicionado" do brief e cai para a `lut`.
    - **Ampliação:** o resultado é `original + k · (transformado − original)` em Oklab, com `k = intensidade / 0,7` e limite de 1,5. O 0,7 é a intensidade que a força `moderate` do prompt representa, em `engine.yaml`. Que isso supere um look forte pedido direto é a hipótese do E7, que saiu do plano. A F8 mede pelos likes.
-   - **Guardas na transferência:** o cabelo e a roupa com ΔE extra acima de 8 (a média do ΔE2000 entre a saída e o original passado pela afim global, nessa região) recebem a afim global, com a máscara suavizada em 1% do lado maior. A pele é corrigida na P11.
+   - **Guardas na transferência:** o cabelo e a roupa com ΔE extra acima de 8 recebem a afim global, com a máscara suavizada em 1% do lado maior. O ΔE extra é a média da diferença de matiz ΔH\*ab do CIELAB, nessa região, entre a saída e o original passado pela afim global ajustada nos pixels válidos fora do cabelo e da roupa. É o "desvio de matiz local contra a grade global" do brief. O ΔE2000 total, previsto antes, misturava a grade local legítima com a troca de cor: o cabelo de uma saída boa já chegava a 8,6. Ele foi trocado na geração, por `spdd-prompt-update` de 2026-12-02. A pele é corrigida na P11.
    - **LUT e CDL:**
      - a LUT de 33³ é ajustada no RGB codificado do original, nos pixels válidos: média ponderada das amostras em cada nó, nós vazios preenchidos pela afim global no RGB e suavização laplaciana com peso 0,1 em 20 iterações;
      - a aplicação é trilinear;
@@ -386,13 +386,15 @@ classDiagram
    - **Checagem da saída do modelo (P8)**, com os limiares de `qc.yaml`:
      1. Alinha a saída ao original reduzido, com o `align` da F2. Uma falha de enquadramento é global (`frame`) e deixa a máscara vazia.
      2. A máscara começa pela cobertura do `warp`.
-     3. Na escala grossa (256 px), o mapa de SSIM de gradiente por pixel dá:
+     3. Na escala grossa (256 px), as duas imagens passam por uma suavização gaussiana de σ 1 px (`coarse_blur` em `qc.yaml`), e o mapa do termo de contraste e estrutura do SSIM sobre a luminância, com janela gaussiana de σ 1,5 e piso de ruído de 0,02 (`coarse_floor`), dá:
         - a composição, que é a média nos pixels válidos e precisa ser ≥ 0,80;
-        - as manchas novas: componentes conexos com SSIM abaixo de 0,5 e área acima de 0,5% saem da máscara como `objects`.
-     4. Os rostos são comparados com o `compare_faces` por rosto. Um rosto com NME acima de 0,03, blendshapes acima de 0,15 ou SSIM grosso abaixo de 0,90 na caixa sai da máscara pelo casco dos landmarks, dilatado em 10% da distância interocular, como `face`.
+        - as manchas novas: componentes conexos com valor abaixo de 0,5 e área acima de 0,5% saem da máscara como `objects`.
+
+        O termo ignora a média local, então a grade não pesa, e o piso faz a textura fraca que o modelo redesenha nas áreas lisas valer como igual; uma área que perde ou ganha estrutura de verdade cai. O SSIM de gradiente, previsto antes, reprovou a saída sintética no formato do E9 mesmo suavizado (composição 0,84, três manchas falsas, roupa 0,56) e foi trocado na geração, por `spdd-prompt-update` de 2026-12-02. A suavização entrou na mesma data, com o ok do usuário: numa textura redesenhada no formato do E9, a composição subia só a 0,82 sem ela e vai a 0,95 com ela, e o disco novo, o bloco deslocado e a metade invertida continuam reprovando.
+     4. Os rostos são comparados com o `compare_faces` por rosto. Um rosto com NME acima de 0,03, blendshapes acima de 0,15 ou estrutura grossa abaixo de 0,90 na caixa sai da máscara pelo casco dos landmarks, dilatado em 10% da distância interocular, como `face`.
      5. Cabelo, roupa e corpo:
-        - o cabelo precisa de IoU ≥ 0,92 e SSIM grosso ≥ 0,85;
-        - a roupa precisa de IoU ≥ 0,95 e SSIM grosso ≥ 0,85;
+        - o cabelo precisa de IoU ≥ 0,92 e estrutura grossa ≥ 0,85;
+        - a roupa precisa de IoU ≥ 0,95 e estrutura grossa ≥ 0,85;
         - o corpo precisa de IoU ≥ 0,97, e senão a diferença das silhuetas sai da máscara;
         - o cabelo e a roupa com ΔE extra acima de 8 saem da máscara e ficam marcados como guardados.
      6. Uma fatia válida abaixo de 0,60 é a falha global `low_valid`.
@@ -521,7 +523,7 @@ classDiagram
     - os stubs do `ImageSegmenter` em `typings/`.
 
     O hash é fixado depois do download oficial, com o ok do usuário. Depende de: 1. Cobre: refino com confianças sintéticas, hash errado, tamanho acima do esperado.
-11. **Checagem da saída do modelo (P8):** `vision/metrics.py` ganha `gradient_ssim_map(a, b) -> NDArray`. `pipeline/qc.py` ganha:
+11. **Checagem da saída do modelo (P8):** `vision/metrics.py` ganha `gradient_ssim_map(a, b) -> NDArray` e `structure_map(a, b, floor) -> NDArray` (termo de contraste e estrutura do SSIM na luminância), e `qc.yaml` ganha `coarse_floor: 0.02` e `coarse_blur: 1.0`. `pipeline/qc.py` ganha:
     - `ModelCheck`, `RegionResult` e `Failure`;
     - `check_model_output(original_small, model_out, detector, segmenter, rules) -> tuple[ModelCheck, NDArray]`, que devolve o relatório e a saída alinhada, nos passos do Approach.
 

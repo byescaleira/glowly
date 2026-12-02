@@ -144,6 +144,18 @@
         "clothes": {
           "$ref": "#/$defs/RegionThresholds"
         },
+        "coarse_blur": {
+          "maximum": 8.0,
+          "minimum": 0.0,
+          "title": "Coarse Blur",
+          "type": "number"
+        },
+        "coarse_floor": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Coarse Floor",
+          "type": "number"
+        },
         "coarse_long_side": {
           "maximum": 2048,
           "minimum": 64,
@@ -193,6 +205,8 @@
       },
       "required": [
         "coarse_long_side",
+        "coarse_floor",
+        "coarse_blur",
         "frame",
         "face_nme",
         "face_blendshape",
