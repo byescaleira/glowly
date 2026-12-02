@@ -8,7 +8,7 @@ O Glowly decidiu gerar pela cota do plano, com o Antigravity CLI ([ADR 0003](../
 - o alinhamento da saída ao original;
 - as métricas de enquadramento, estrutura, cor e rosto.
 
-Com isso ela roda o E9, que decide se a rota serve, depois de um canário que prova que um texto plantado numa foto sem pessoa não tira dado da máquina. Por decisão do usuário em 2026-12-02, a mudança define os sete experimentos (E2, E3, E4, E5, E7, E8 e E9), mas só roda o E9, com 12 tarefas. As corridas de E2 a E8 ficam para a `GLW-003`, desenhada com a cota que o E9 medir. Ficam de fora: segmentação por região, transferência, LUT, motor paramétrico, novas tentativas, entendimento da cena, vocabulário da F4, servidor MCP e provedores por chave.
+Com isso ela roda o E9, que decide se a rota serve, depois de um canário que prova que um texto plantado numa foto sem pessoa não tira dado da máquina. Por decisão do usuário em 2026-12-02, a mudança define os sete experimentos (E2, E3, E4, E5, E7, E8 e E9), mas só roda o E9, com 12 tarefas. As corridas de E2 a E8 ficam para a `GLW-003`, desenhada com a cota que o E9 medir (revisto em 2026-12-02: a validação com o modelo, pelo próprio usuário, foi para o fim do roadmap, na `GLW-008`). Ficam de fora: segmentação por região, transferência, LUT, motor paramétrico, novas tentativas, entendimento da cena, vocabulário da F4, servidor MCP e provedores por chave.
 
 Definição de pronto:
 
@@ -296,7 +296,7 @@ classDiagram
 
    O `glowly lab` lê experimentos definidos em YAML, planeja as tarefas sobre o conjunto de avaliação, reserva a cota, roda, mede e aplica os critérios registrados antes. Os detalhes vão para uma pasta fora do repositório, e o resultado vira duas tabelas em `lab/results/`. Os testes trocam o `agy` por um falso e usam imagens sintéticas.
 2. **Decisões:**
-   - **Escopo e orçamento:** pipeline mínimo, sete experimentos definidos e só a rodada do E9, com 12 tarefas e teto local de 20 por dia, por decisão do usuário em 2026-12-02. A F2 passa a ter duas mudanças (`GLW-002` e `GLW-003`), e as fases seguintes ficam com `GLW-004` a `GLW-008`.
+   - **Escopo e orçamento:** pipeline mínimo, sete experimentos definidos e só a rodada do E9, com 12 tarefas e teto local de 20 por dia, por decisão do usuário em 2026-12-02. A F2 passa a ter duas mudanças (`GLW-002` e `GLW-003`), e as fases seguintes ficam com `GLW-004` a `GLW-008`. Revisto em 2026-12-02, depois do E9: a F2 fecha com a `GLW-002`, as fases 3 a 8 ficam com `GLW-003` a `GLW-008`, e a validação com o modelo vai para o fim.
    - **Isolamento, critérios registrados antes, rodadas fora do repositório, livro de cota e download do modelo** seguem o [ADR 0008](../../docs/adr/0008-run-the-model-lab-isolated-with-pre-registered-criteria.md), aceito em 2026-12-02 e atualizado por este prompt-update com a lista de permissão, o relato em fluxo, o ambiente mínimo e o canário.
    - **Chamada do `agy`**, pela documentação oficial lida em 2026-12-02:
      - o comando é `agy -p <tarefa> --output-format stream-json --mode accept-edits --sandbox --print-timeout 300s --disable-slash-commands --settings <regras>`, com `cwd` numa pasta temporária nova;
@@ -324,7 +324,7 @@ classDiagram
      - o brief (seção 13.1) passa a citar `edit.en.yaml` no lugar de `edit.en.j2`.
 
      A lista de frases proibidas vale para o texto que vem do look (L4), não para as camadas fixas, que dizem justamente o que não pode mudar. Isso corrige a análise. A guarda de nomes vale para todo texto de prompt.
-   - **Vocabulário `numeric` (E3):** um tradutor dos números do `LookSpec` em frases curtas em inglês, só para o E3. A variante com nomes genéricos de filme fica para a `GLW-003`, junto do vocabulário.
+   - **Vocabulário `numeric` (E3):** um tradutor dos números do `LookSpec` em frases curtas em inglês, só para o E3. A variante com nomes genéricos de filme fica para a `GLW-004`, junto do vocabulário.
    - **E4 e E7** dependem das imagens de estilo e da transferência da F3. Ficam definidos com `requires`, e o executor recusa rodá-los até a dependência existir.
    - **Seleção das fotos:** rodízio pelos enquadramentos, em ordem de id, até o limite. Se houver foto abaixo de 1024 px no lado maior, uma delas entra. `--photos` aceita ids explícitos.
    - **Alinhamento:**
@@ -530,7 +530,7 @@ classDiagram
     - `docs/research/2026-12-02-antigravity-cli-headless.md`, com as flags, o formato do `stream-json`, as permissões e o sandbox, cada um com a fonte, e a linha no índice;
     - o ADR 0008 com a lista de permissão (com o subagente `image-generator`), o relato em fluxo, o ambiente mínimo e o canário;
     - a seção 13.1 e a 14 do brief;
-    - o roadmap (a F2 com `GLW-002` e `GLW-003`, as fases 3 a 7 com `GLW-004` a `GLW-008`);
+    - o roadmap (a F2 com `GLW-002` e `GLW-003`, as fases 3 a 7 com `GLW-004` a `GLW-008`; reorganizado em 2026-12-02, com a validação com o modelo na `GLW-008`);
     - o backlog;
     - `AGENTS.md`, com os comandos do laboratório e as variáveis de ambiente;
     - `CHANGELOG.md` (`Unreleased`);
@@ -546,7 +546,7 @@ classDiagram
     - escrever o ADR 0009 com o veredito, os números, o modelo e as ferramentas observadas, a forma real do relato do `agy`, o tempo e a cota por tarefa;
     - atualizar a linha "Mudança" do ADR 0003.
 
-    Com `fails`, parar e levar o ADR 0003 ao usuário antes do PR. Com `inconclusive`, relatar e pedir a decisão. A rodada real de 2026-12-02 saiu `inconclusive` (7 de 12 `ok`, as 7 alinháveis): 4 tarefas bateram na cota de imagens, e 1 imagem gerada não foi copiada; por decisão do usuário no mesmo dia, o ADR 0009 registra o resultado como `inconclusive` por cota, os dois defeitos são corrigidos sem gastar cota, e as tarefas que faltam ficam para a `GLW-003`, dentro da janela de cota medida. Se o canário mostrar ferramentas legítimas fora da lista, a lista muda por `spdd-prompt-update` antes da rodada, e o canário roda de novo; foi o que aconteceu com o `invoke_subagent` em 2026-12-02. Depende de: 17. Cobre: o canário real, a HEIC e o rosto reais e a rodada real do E9.
+    Com `fails`, parar e levar o ADR 0003 ao usuário antes do PR. Com `inconclusive`, relatar e pedir a decisão. A rodada real de 2026-12-02 saiu `inconclusive` (7 de 12 `ok`, as 7 alinháveis): 4 tarefas bateram na cota de imagens, e 1 imagem gerada não foi copiada; por decisão do usuário no mesmo dia, o ADR 0009 registra o resultado como `inconclusive` por cota, os dois defeitos são corrigidos sem gastar cota, e as tarefas que faltam ficam para a `GLW-003`, dentro da janela de cota medida (revisto no mesmo dia: vão para a validação pelo usuário, na `GLW-008`). Se o canário mostrar ferramentas legítimas fora da lista, a lista muda por `spdd-prompt-update` antes da rodada, e o canário roda de novo; foi o que aconteceu com o `invoke_subagent` em 2026-12-02. Depende de: 17. Cobre: o canário real, a HEIC e o rosto reais e a rodada real do E9.
 
 ## Norms
 

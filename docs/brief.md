@@ -514,7 +514,7 @@ Nenhum look tem campo de artista, fonte que nomeie um artista ou alias com nome 
 
 - **No assistente:** "deixa essa foto com cara de fim de tarde no Mediterrâneo" → `edit_photo` com `auto` → progresso por etapa → antes e depois e o caminho do arquivo. "Deixa igual a estas três fotos" → `analyze_references` mostra a ficha do look → `edit_photo` com `references`. "Salva esse look como 'Lisboa'" → `save_look`.
 - **Na CLI:** `glowly edit foto.heic --look umbrella`, `glowly edit foto.heic --ref a.jpg --ref b.jpg`, `glowly look analyze ./refs`, `glowly batch ./viagem --look auto`, `glowly looks`, `glowly lab`, `glowly eval`.
-- **App Mac (opcional, última fase):** SwiftUI, arrastar e soltar a foto e as referências, comparador antes e depois, grade de looks com prévia local pelo motor paramétrico, ficha do look, histórico. Usa o mesmo núcleo pela CLI.
+- **App Mac (fase 6, antes do empacotamento e da validação com o modelo):** SwiftUI, arrastar e soltar a foto e as referências, comparador antes e depois, grade de looks com prévia local pelo motor paramétrico, ficha do look, histórico. Usa o mesmo núcleo pela CLI.
 
 ---
 
@@ -537,7 +537,7 @@ glowly/
 ├── tests/ · lab/ · eval/
 ├── docs/                    brief, constituição, roadmap, backlog, looks, ADRs, pesquisas
 ├── spdd/                    análises, canvases e revisões
-└── apps/mac/                app opcional (fase 7)
+└── apps/mac/                app de Mac (fase 6)
 ```
 
 ---
@@ -559,7 +559,7 @@ Licença do Glowly: código em **Apache-2.0** e dados em **CC BY 4.0** ([ADR 000
 
 ## 20. Roadmap
 
-Em [roadmap.md](roadmap.md). Resumo: F1 fundação, F2 laboratório (com o E9 primeiro), F3 motor de cor e checagem, F4 looks e referências, F5 servidor e conexão, F6 distribuição 1.0, F7 app Mac opcional.
+Em [roadmap.md](roadmap.md). Resumo: F1 fundação, F2 laboratório (com o E9 primeiro), F3 motor de cor e checagem, F4 looks e referências, F5 servidor e conexão, F6 app de Mac, F7 empacotamento, F8 validação com o modelo e 1.0. Desde 2026-12-02, as fases 3 a 7 não geram imagem no Nano Banana, e a F8 é a validação pelo próprio usuário, que marca cada resultado como bom ou ruim.
 
 ---
 
@@ -595,4 +595,4 @@ Em [roadmap.md](roadmap.md). Resumo: F1 fundação, F2 laboratório (com o E9 pr
 | 8 | Imagens de estilo enviadas ao modelo | Sim, até 3, se o E4 mostrar ganho; desligável | proposta | veto |
 | 9 | Identidade facial no modo fiel | Sem modelo de reconhecimento; landmarks e estrutura | proposta | reversível |
 | 10 | Saída | Formato do original, metadado de IA, saída crua e `.cube`/`.cdl` ao lado | proposta | veto |
-| 11 | App Mac | Última fase, cliente da CLI | proposta | veto |
+| 11 | App Mac | Fase 6, cliente da CLI, antes do empacotamento e da validação com o modelo | usuário, 2026-12-02 | decidida |

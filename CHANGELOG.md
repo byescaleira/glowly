@@ -27,4 +27,5 @@ Todas as mudanças relevantes do Glowly. O formato segue o [Keep a Changelog](ht
 ### Changed
 
 - `docs/looks.md` passa a ser gerado pelos dados e escrito em inglês.
+- Roadmap reorganizado: as fases 3 a 7 (motor de cor, looks, servidor, app de Mac e empacotamento) são construídas sem gerar imagem no Nano Banana, e a F8 é a validação pelo próprio usuário, com nota de like ou unlike em cada resultado, antes da `v1.0.0`.
 - Backlog e roadmap registram as novidades do Claude de 2026-11-24: tasks, elicitation e skills publicadas pelo servidor na F5, e o artifact instalado como app como alternativa à F7.

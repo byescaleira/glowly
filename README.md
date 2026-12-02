@@ -137,13 +137,16 @@ flowchart LR
 
 | Change | Delivers | State |
 | --- | --- | --- |
-| `GLW-001` | Foundation: package, schemas, looks as data, validation, CLI skeleton | planned |
-| `GLW-002` | Lab: the plan route measured first, then prompt, references and resolution | planned |
-| `GLW-003` | Color engine and checks: parametric engine, bilateral grid, LUT and CDL, retries | planned |
+| `GLW-001` | Foundation: package, schemas, looks as data, validation, CLI skeleton | done |
+| `GLW-002` | Lab: minimal pipeline, `glowly lab`, canary and the first E9 run (inconclusive on image quota) | done |
+| `GLW-003` | Color engine and checks: parametric engine, bilateral grid, LUT and CDL, retries | next |
 | `GLW-004` | Looks and references: LookSpec, reference breakdown, visual calibration of the core | planned |
 | `GLW-005` | Server and setup: tools, Antigravity provider, quota guard, zero-config install | planned |
-| `GLW-006` | 1.0: PyPI, one-click bundle, MCP registry | planned |
-| `GLW-007` | Mac app (optional) | optional |
+| `GLW-006` | Mac app (SwiftUI or a Claude artifact app, chosen in an ADR after `GLW-005`) | planned |
+| `GLW-007` | Packaging: PyPI-ready package, one-click bundle, MCP registry entry, unpublished | planned |
+| `GLW-008` | User validation and 1.0: real canary, then the user edits their own photos and rates each result like or unlike; prompts, thresholds and looks follow the approval rate; `v1.0.0` | planned |
+
+Until `GLW-008`, every phase is built and tested without generating images on the plan quota.
 
 The rules above everything else are in the [constitution](docs/constitution.md); the decisions and their reasons are in the [ADRs](docs/adr/README.md).
 

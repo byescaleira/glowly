@@ -2,7 +2,7 @@
 
 - **Estado:** Aceito
 - **Data:** 2026-12-01
-- **Mudança:** [`GLW-002`](../../spdd/prompt/GLW-002-202612020005-[Feat]-lab-pipeline-and-e9.md): o E9 de 2026-12-02 saiu `inconclusive` pela cota de imagens (7 de 12 tarefas, as 7 alinháveis), e a decisão continua; o E9 termina na `GLW-003` ([ADR 0009](0009-record-the-e9-run-as-inconclusive-by-image-quota.md))
+- **Mudança:** [`GLW-002`](../../spdd/prompt/GLW-002-202612020005-[Feat]-lab-pipeline-and-e9.md): o E9 de 2026-12-02 saiu `inconclusive` pela cota de imagens (7 de 12 tarefas, as 7 alinháveis), e a decisão continua; o E9 termina na validação com o modelo, `GLW-008` ([ADR 0009](0009-record-the-e9-run-as-inconclusive-by-image-quota.md))
 
 ## Contexto
 
