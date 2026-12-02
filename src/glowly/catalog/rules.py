@@ -1,12 +1,17 @@
+from dataclasses import dataclass
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, ValidationError
 
 from glowly.catalog.issues import ValidationIssue
-from glowly.catalog.loader import read_yaml
+from glowly.catalog.loader import load_model, read_yaml
 from glowly.guard.names import normalize
+from glowly.models.rules import EngineRules, QcRules, RetryRules
 
 FORBIDDEN_PHRASES_FILE = Path("rules") / "forbidden-phrases.yaml"
+ENGINE_FILE = Path("rules") / "engine.yaml"
+QC_FILE = Path("rules") / "qc.yaml"
+RETRY_FILE = Path("rules") / "retry.yaml"
 
 
 class ForbiddenPhrases(BaseModel):
@@ -41,3 +46,20 @@ def first_forbidden_phrase(text: str, phrases: list[list[str]]) -> str | None:
         if contains_phrase(text, phrase):
             return " ".join(phrase)
     return None
+
+
+@dataclass(frozen=True)
+class Rules:
+    engine: EngineRules
+    qc: QcRules
+    retry: RetryRules
+
+
+def load_rules(data_dir: Path) -> tuple[Rules | None, list[ValidationIssue]]:
+    engine, engine_issues = load_model(data_dir / ENGINE_FILE, EngineRules)
+    qc, qc_issues = load_model(data_dir / QC_FILE, QcRules)
+    retry, retry_issues = load_model(data_dir / RETRY_FILE, RetryRules)
+    issues = sorted(engine_issues + qc_issues + retry_issues)
+    if engine is None or qc is None or retry is None or issues:
+        return None, issues
+    return Rules(engine=engine, qc=qc, retry=retry), []

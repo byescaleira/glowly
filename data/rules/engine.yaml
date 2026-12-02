@@ -1,0 +1,57 @@
+tone:
+  max_shift: 0.15
+  min_gap: 0.01
+  knee:
+    hard: 0.95
+    soft: 0.85
+    very_soft: 0.75
+balance:
+  shadows_below: 0.40
+  highlights_above: 0.60
+  ramp: 0.25
+  max_strength: 0.15
+color:
+  band_hues:
+    red: 25.0
+    orange: 55.0
+    yellow: 100.0
+    green: 140.0
+    aqua: 190.0
+    blue: 250.0
+    purple: 300.0
+    magenta: 340.0
+  band_half_width: 40.0
+  band_chroma: 0.05
+  max_chroma_gain: 1.6
+  skin_line_deg: 123.0
+  skin_feather: 0.01
+texture:
+  vignette_depth: 0.35
+  vignette_start: 0.3
+  halation_threshold: 0.85
+  halation_radius: 0.01
+  halation_hue: 40.0
+  halation_chroma: 0.08
+  grain_sigma: 0.04
+  grain_blur_base: 0.5
+  grain_blur_size: 2.0
+  grain_reference: 1000
+  grain_shadow_level: 0.1
+  grain_shadow_factor: 0.5
+transfer:
+  cells: 16
+  bins: 8
+  regularization: 0.1
+  smoothing: 0.25
+  coefficient_blur: 1.0
+  model_intensity: 0.7
+  max_gain: 1.5
+  band_rows: 512
+  guard_feather: 0.01
+lut:
+  size: 33
+  laplacian_weight: 0.1
+  laplacian_iterations: 20
+  cdl_power_min: 0.5
+  cdl_power_max: 2.0
+  cdl_power_step: 0.01

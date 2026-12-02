@@ -19,6 +19,7 @@ from glowly import __version__
 from glowly.catalog.docs import INTRO_TEMPLATE, LOOKS_DOC, docs_are_current, render_looks_md
 from glowly.catalog.issues import ValidationIssue, printable
 from glowly.catalog.loader import Catalog, load_catalog
+from glowly.catalog.rules import load_rules
 from glowly.catalog.schema import stale_schemas, write_schemas
 from glowly.catalog.validate import validate_catalog
 from glowly.guard.names import (
@@ -267,8 +268,9 @@ def validate(ctx: typer.Context) -> None:
     data_dir, catalog = _catalog(ctx)
     hashes = _hashes(data_dir, required=False)
     prompts, issues = load_prompts(data_dir)
+    _, rule_issues = load_rules(data_dir)
     phrases = prompts.phrases if prompts is not None else []
-    issues = issues + validate_catalog(catalog, phrases, hashes)
+    issues = issues + rule_issues + validate_catalog(catalog, phrases, hashes)
     if prompts is not None:
         issues = issues + check_prompt_names(prompts, data_dir, hashes)
     if issues:

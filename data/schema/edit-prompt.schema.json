@@ -8,12 +8,37 @@
       ],
       "title": "Degree",
       "type": "string"
+    },
+    "Region": {
+      "enum": [
+        "face",
+        "hair",
+        "clothes",
+        "body"
+      ],
+      "title": "Region",
+      "type": "string"
     }
   },
   "$id": "https://raw.githubusercontent.com/byescaleira/glowly/main/data/schema/edit-prompt.schema.json",
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "properties": {
+    "correction": {
+      "anyOf": [
+        {
+          "maxLength": 600,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Correction"
+    },
     "degrees": {
       "additionalProperties": {
         "maxLength": 600,
@@ -34,12 +59,55 @@
       "title": "Look",
       "type": "string"
     },
+    "objects": {
+      "anyOf": [
+        {
+          "maxLength": 600,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Objects"
+    },
     "output": {
       "maxLength": 600,
       "minLength": 1,
       "pattern": "^[^\\x00-\\x1f\\x7f]*$",
       "title": "Output",
       "type": "string"
+    },
+    "reframe": {
+      "anyOf": [
+        {
+          "maxLength": 600,
+          "minLength": 1,
+          "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Reframe"
+    },
+    "regions": {
+      "additionalProperties": {
+        "maxLength": 600,
+        "minLength": 1,
+        "pattern": "^[^\\x00-\\x1f\\x7f]*$",
+        "type": "string"
+      },
+      "propertyNames": {
+        "$ref": "#/$defs/Region"
+      },
+      "title": "Regions",
+      "type": "object"
     },
     "reminder": {
       "maxLength": 600,

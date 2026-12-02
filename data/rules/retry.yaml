@@ -1,0 +1,6 @@
+max_attempts: 3
+repeat_on_error: 1
+degree_steps_down: 1
+fallback:
+  - lut
+  - parametric

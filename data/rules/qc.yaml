@@ -1,0 +1,38 @@
+model:
+  coarse_long_side: 256
+  frame:
+    max_translation_pct: 1.0
+    min_scale: 0.98
+    max_scale: 1.02
+    max_rotation_deg: 1.0
+  face_nme: 0.03
+  face_blendshape: 0.15
+  face_ssim: 0.90
+  face_dilate: 0.10
+  hair:
+    min_iou: 0.92
+    min_ssim: 0.85
+    max_delta_e_extra: 8.0
+  clothes:
+    min_iou: 0.95
+    min_ssim: 0.85
+    max_delta_e_extra: 8.0
+  body:
+    min_iou: 0.97
+  composition_ssim: 0.80
+  blob_ssim: 0.5
+  blob_area: 0.005
+  min_valid_share: 0.60
+final:
+  analysis_long_side: 2048
+  composition_ssim: 0.80
+  face_ssim: 0.90
+  hair_ssim: 0.85
+  clothes_ssim: 0.85
+  face_nme: 0.03
+  face_blendshape: 0.15
+  look_delta_e: 4.0
+  skin_tolerance_deg: 10.0
+  clipped_level: 0.996
+  max_new_clipped: 0.01
+  rolloff_step: 0.01

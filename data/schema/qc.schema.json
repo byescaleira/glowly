@@ -1,0 +1,273 @@
+{
+  "$defs": {
+    "FinalThresholds": {
+      "additionalProperties": false,
+      "properties": {
+        "analysis_long_side": {
+          "maximum": 8192,
+          "minimum": 256,
+          "title": "Analysis Long Side",
+          "type": "integer"
+        },
+        "clipped_level": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Clipped Level",
+          "type": "number"
+        },
+        "clothes_ssim": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Clothes Ssim",
+          "type": "number"
+        },
+        "composition_ssim": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Composition Ssim",
+          "type": "number"
+        },
+        "face_blendshape": {
+          "exclusiveMinimum": 0.0,
+          "title": "Face Blendshape",
+          "type": "number"
+        },
+        "face_nme": {
+          "exclusiveMinimum": 0.0,
+          "title": "Face Nme",
+          "type": "number"
+        },
+        "face_ssim": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Face Ssim",
+          "type": "number"
+        },
+        "hair_ssim": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Hair Ssim",
+          "type": "number"
+        },
+        "look_delta_e": {
+          "exclusiveMinimum": 0.0,
+          "title": "Look Delta E",
+          "type": "number"
+        },
+        "max_new_clipped": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Max New Clipped",
+          "type": "number"
+        },
+        "rolloff_step": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Rolloff Step",
+          "type": "number"
+        },
+        "skin_tolerance_deg": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 90.0,
+          "title": "Skin Tolerance Deg",
+          "type": "number"
+        }
+      },
+      "required": [
+        "analysis_long_side",
+        "composition_ssim",
+        "face_ssim",
+        "hair_ssim",
+        "clothes_ssim",
+        "face_nme",
+        "face_blendshape",
+        "look_delta_e",
+        "skin_tolerance_deg",
+        "clipped_level",
+        "max_new_clipped",
+        "rolloff_step"
+      ],
+      "title": "FinalThresholds",
+      "type": "object"
+    },
+    "FrameThresholds": {
+      "additionalProperties": false,
+      "properties": {
+        "max_rotation_deg": {
+          "exclusiveMinimum": 0.0,
+          "title": "Max Rotation Deg",
+          "type": "number"
+        },
+        "max_scale": {
+          "exclusiveMinimum": 0.0,
+          "title": "Max Scale",
+          "type": "number"
+        },
+        "max_translation_pct": {
+          "exclusiveMinimum": 0.0,
+          "title": "Max Translation Pct",
+          "type": "number"
+        },
+        "min_scale": {
+          "exclusiveMinimum": 0.0,
+          "title": "Min Scale",
+          "type": "number"
+        }
+      },
+      "required": [
+        "max_translation_pct",
+        "min_scale",
+        "max_scale",
+        "max_rotation_deg"
+      ],
+      "title": "FrameThresholds",
+      "type": "object"
+    },
+    "ModelThresholds": {
+      "additionalProperties": false,
+      "properties": {
+        "blob_area": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Blob Area",
+          "type": "number"
+        },
+        "blob_ssim": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Blob Ssim",
+          "type": "number"
+        },
+        "body": {
+          "$ref": "#/$defs/RegionThresholds"
+        },
+        "clothes": {
+          "$ref": "#/$defs/RegionThresholds"
+        },
+        "coarse_long_side": {
+          "maximum": 2048,
+          "minimum": 64,
+          "title": "Coarse Long Side",
+          "type": "integer"
+        },
+        "composition_ssim": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Composition Ssim",
+          "type": "number"
+        },
+        "face_blendshape": {
+          "exclusiveMinimum": 0.0,
+          "title": "Face Blendshape",
+          "type": "number"
+        },
+        "face_dilate": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Face Dilate",
+          "type": "number"
+        },
+        "face_nme": {
+          "exclusiveMinimum": 0.0,
+          "title": "Face Nme",
+          "type": "number"
+        },
+        "face_ssim": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Face Ssim",
+          "type": "number"
+        },
+        "frame": {
+          "$ref": "#/$defs/FrameThresholds"
+        },
+        "hair": {
+          "$ref": "#/$defs/RegionThresholds"
+        },
+        "min_valid_share": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Min Valid Share",
+          "type": "number"
+        }
+      },
+      "required": [
+        "coarse_long_side",
+        "frame",
+        "face_nme",
+        "face_blendshape",
+        "face_ssim",
+        "face_dilate",
+        "hair",
+        "clothes",
+        "body",
+        "composition_ssim",
+        "blob_ssim",
+        "blob_area",
+        "min_valid_share"
+      ],
+      "title": "ModelThresholds",
+      "type": "object"
+    },
+    "RegionThresholds": {
+      "additionalProperties": false,
+      "properties": {
+        "max_delta_e_extra": {
+          "anyOf": [
+            {
+              "exclusiveMinimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Max Delta E Extra"
+        },
+        "min_iou": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Min Iou",
+          "type": "number"
+        },
+        "min_ssim": {
+          "anyOf": [
+            {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Min Ssim"
+        }
+      },
+      "required": [
+        "min_iou"
+      ],
+      "title": "RegionThresholds",
+      "type": "object"
+    }
+  },
+  "$id": "https://raw.githubusercontent.com/byescaleira/glowly/main/data/schema/qc.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "final": {
+      "$ref": "#/$defs/FinalThresholds"
+    },
+    "model": {
+      "$ref": "#/$defs/ModelThresholds"
+    }
+  },
+  "required": [
+    "model",
+    "final"
+  ],
+  "title": "Glowly quality check thresholds",
+  "type": "object"
+}

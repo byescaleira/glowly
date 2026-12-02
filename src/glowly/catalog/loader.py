@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 import yaml
-from pydantic import ValidationError
+from pydantic import BaseModel, ValidationError
 
 from glowly.catalog.issues import ValidationIssue, issues_from_validation_error
 from glowly.models.look import Look
@@ -55,6 +55,19 @@ def read_yaml(path: Path) -> tuple[object, list[ValidationIssue]]:
         mark = getattr(error, "problem_mark", None)
         line = f" at line {mark.line + 1}" if isinstance(mark, yaml.Mark) else ""
         return None, [ValidationIssue(path, "<file>", f"invalid YAML{line}", "fix the syntax")]
+
+
+def load_model[M: BaseModel](path: Path, model: type[M]) -> tuple[M | None, list[ValidationIssue]]:
+    if not path.is_file():
+        name = path.name
+        return None, [ValidationIssue(path, "<file>", f"{name} is missing", "restore it from git")]
+    raw, issues = read_yaml(path)
+    if issues:
+        return None, issues
+    try:
+        return model.model_validate(raw), []
+    except ValidationError as error:
+        return None, issues_from_validation_error(path, error, model)
 
 
 def read_look(path: Path) -> tuple[Look | None, list[ValidationIssue]]:
