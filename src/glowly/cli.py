@@ -1,5 +1,6 @@
 import difflib
 import sys
+import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -56,21 +57,32 @@ from glowly.lab.runner import (
 from glowly.lab.setup import (
     FACE_MODEL_BYTES,
     FACE_MODEL_URL,
+    SEGMENTER_MODEL_BYTES,
+    SEGMENTER_MODEL_URL,
     SetupError,
     face_model_path,
     face_model_ready,
     install_face_model,
+    install_segmenter_model,
+    segmenter_model_path,
+    segmenter_model_ready,
 )
-from glowly.models.enums import Category, LookStatus, SceneType
+from glowly.models.enums import Category, LookStatus, Mode, SceneType
+from glowly.models.look import Look
 from glowly.paths import (
     DataDirError,
     agy_path,
     cache_dir,
     eval_dir,
     lab_dir,
+    output_dir,
     resolve_data_dir,
     state_dir,
 )
+from glowly.pipeline.edit import EditError, EditOutcome, EditRequest, Services, edit_photo
+from glowly.pipeline.generate import StoredOutput
+from glowly.pipeline.metadata import Versions as OutputVersions
+from glowly.pipeline.output import OutputFiles, OutputPlan, write_outcome
 from glowly.prompts.compose import (
     PromptError,
     Prompts,
@@ -89,6 +101,7 @@ from glowly.providers.antigravity_cli import (
 from glowly.vision.faces import FaceDetector
 from glowly.vision.image import Float, ImageError, image_size, load_image
 from glowly.vision.metrics import measure
+from glowly.vision.segmentation import Segmenter
 
 HASHES_FILE = Path("guards") / "names.sha256"
 HASHES_LABEL = "data/guards/names.sha256"
@@ -105,6 +118,11 @@ AGY_MISSING = (
     "https://antigravity.google/docs/getting-started and sign in by running agy"
 )
 FACE_MISSING = "face model missing; run glowly lab setup"
+SEGMENTER_MISSING = "segmenter model missing; run glowly lab setup"
+FROM_MODEL_NEEDED = "faithful and lut need --from-model <file> in this version"
+IDENTITY_FAILED = (
+    "the edit failed the identity check; nothing was written and the original is untouched"
+)
 CANARY_MISSING = (
     "run glowly lab canary first: no contained canary with a finished edit "
     "for agy {version} and the current task policy"
@@ -242,18 +260,23 @@ def list_looks(
     console.print(table)
 
 
-@app.command("look", help="Show one look.")
-def show_look(
-    ctx: typer.Context,
-    codename: Annotated[str, typer.Argument(help="Codename of the look.")],
-) -> None:
-    _, catalog = _catalog(ctx)
+def _find_look(catalog: Catalog, codename: str) -> Look:
     look = catalog.by_codename(codename)
     if look is None:
         known = [item.codename for item in catalog.looks]
         close = difflib.get_close_matches(codename, known, n=3, cutoff=0.4)
         suggestion = f"; did you mean {', '.join(close)}?" if close else ""
         _fail(f"unknown look '{codename}'{suggestion}", EXIT_PROBLEMS)
+    return look
+
+
+@app.command("look", help="Show one look.")
+def show_look(
+    ctx: typer.Context,
+    codename: Annotated[str, typer.Argument(help="Codename of the look.")],
+) -> None:
+    _, catalog = _catalog(ctx)
+    look = _find_look(catalog, codename)
     details = look.model_dump(
         mode="json",
         include={"category", "status", "variant_of", "look", "fit", "provenance", "transferable"},
@@ -431,6 +454,14 @@ def lab_preflight(
     rows.append(
         ("face model", "ready" if model_ok else "missing", "ok" if model_ok else FACE_MISSING)
     )
+    segmenter_ok = segmenter_model_ready(cache_dir())
+    rows.append(
+        (
+            "segmenter model",
+            "ready" if segmenter_ok else "missing",
+            "ok" if segmenter_ok else SEGMENTER_MISSING,
+        )
+    )
     rows.append(("lab runs", "ready", str(lab_dir())))
     try:
         used = QuotaLedger(state_dir() / QUOTA_FILE, daily_limit).used_today()
@@ -446,24 +477,39 @@ def lab_preflight(
         raise typer.Exit(code=EXIT_PROBLEMS)
 
 
-@lab_app.command("setup", help="Download the face landmark model once, checked by SHA-256.")
+@lab_app.command("setup", help="Download the face and segmenter models once, checked by SHA-256.")
 def lab_setup(
     yes: Annotated[bool, typer.Option("--yes", help="Do not ask before downloading.")] = False,
 ) -> None:
     cache = cache_dir()
-    if face_model_ready(cache):
-        typer.echo("face model is ready")
+    missing = [
+        (label, url, size, install)
+        for label, url, size, ready, install in (
+            ("face model", FACE_MODEL_URL, FACE_MODEL_BYTES, face_model_ready, install_face_model),
+            (
+                "segmenter model",
+                SEGMENTER_MODEL_URL,
+                SEGMENTER_MODEL_BYTES,
+                segmenter_model_ready,
+                install_segmenter_model,
+            ),
+        )
+        if not ready(cache)
+    ]
+    if not missing:
+        typer.echo("face and segmenter models are ready")
         return
-    size = FACE_MODEL_BYTES / 1_000_000
-    typer.echo(f"face model: {FACE_MODEL_URL} ({size:.1f} MB)")
-    if not yes and not typer.confirm("Download it?", default=False):
+    for label, url, size, _ in missing:
+        typer.echo(f"{label}: {url} ({size:,} bytes)")
+    if not yes and not typer.confirm("Download them?", default=False):
         typer.echo("cancelled")
         return
-    try:
-        path = install_face_model(cache)
-    except SetupError as error:
-        _fail(str(error), EXIT_PROBLEMS)
-    typer.echo(f"face model ready at {path}")
+    for label, _, _, install in missing:
+        try:
+            path = install(cache)
+        except SetupError as error:
+            _fail(str(error), EXIT_PROBLEMS)
+        typer.echo(f"{label} ready at {path}")
 
 
 def _experiments(ctx: typer.Context) -> tuple[Path, list[Experiment]]:
@@ -712,6 +758,103 @@ def lab_compare(
             )
         )
     _print_rows("Comparison", rows)
+
+
+def _print_edit(outcome: EditOutcome, files: OutputFiles, warnings: tuple[str, ...]) -> None:
+    request = outcome.request
+    delivered = outcome.delivered.value if outcome.delivered else "nothing"
+    rows = [
+        ("mode", f"{request.mode.value} -> {delivered}"),
+        ("look", f"{request.look.codename} at {request.intensity:.2f}"),
+        ("attempts", str(len(outcome.attempts))),
+    ]
+    check = outcome.final_check
+    if check is not None:
+        rows.append(("identity check", "passed" if check.structure_ok else "failed"))
+        if check.look_delta_e is not None:
+            rows.append(("look vs model", f"{check.look_delta_e:.1f} ΔE"))
+    for warning in dict.fromkeys(outcome.warnings + warnings):
+        rows.append(("warning", warning))
+    rows.append(("folder", str(files.folder)))
+    for label, path in (
+        ("image", files.image),
+        ("report", files.report),
+        ("cube", files.cube),
+        ("cdl", files.cdl),
+        ("before and after", files.compare),
+        ("model output", files.model),
+    ):
+        if path is not None:
+            rows.append((label, path.name))
+    table = Table(title="Edit", title_justify="left")
+    table.add_column("Item")
+    table.add_column("Detail")
+    for item, detail in rows:
+        table.add_row(escape(item), escape(printable(detail)))
+    console.print(table)
+
+
+@app.command("edit", help="Regrade a photo with a look; parametric spends no quota.")
+def edit(
+    ctx: typer.Context,
+    photo: Annotated[Path, typer.Argument(help="The photo to regrade.")],
+    look: Annotated[str, typer.Option("--look", help="Codename of the look.")],
+    mode: Annotated[Mode, typer.Option("--mode", help="parametric, faithful or lut.")] = (
+        Mode.PARAMETRIC
+    ),
+    intensity: Annotated[
+        float, typer.Option("--intensity", min=0.0, max=1.0, help="From 0 to 1.")
+    ] = 0.7,
+    from_model: Annotated[
+        Path | None, typer.Option("--from-model", help="A saved model output to transfer from.")
+    ] = None,
+    output: Annotated[
+        Path | None, typer.Option("--output-dir", help="Folder for the results.")
+    ] = None,
+) -> None:
+    data_dir, catalog = _catalog(ctx)
+    chosen = _find_look(catalog, look)
+    if not photo.is_file():
+        _fail(f"{photo} does not exist", EXIT_USAGE)
+    if mode is not Mode.PARAMETRIC and from_model is None:
+        _fail(FROM_MODEL_NEEDED, EXIT_USAGE)
+    if from_model is not None and not from_model.is_file():
+        _fail(f"{from_model} does not exist", EXIT_USAGE)
+    rules, issues = load_rules(data_dir)
+    if rules is None:
+        _print_issues(issues)
+        raise typer.Exit(code=EXIT_PROBLEMS)
+    prompts, _ = load_prompts(data_dir)
+    cache = cache_dir()
+    detector = FaceDetector(face_model_path(cache)) if face_model_ready(cache) else None
+    segmenter = Segmenter(segmenter_model_path(cache)) if segmenter_model_ready(cache) else None
+    generator = StoredOutput(from_model) if from_model is not None else None
+    attempts = 1 if from_model is not None else rules.retry.max_attempts
+    versions = OutputVersions(__version__, catalog.data_version)
+    try:
+        with tempfile.TemporaryDirectory(prefix="glowly-edit-") as work:
+            services = Services(
+                rules,
+                prompts.edit if prompts is not None else None,
+                generator,
+                detector,
+                segmenter,
+                Path(work),
+            )
+            request = EditRequest(photo, chosen, mode, intensity, attempts)
+            outcome = edit_photo(request, services)
+            plan = OutputPlan(output or output_dir(), output_dir(), datetime.now(), versions)
+            files, warnings = write_outcome(outcome, plan)
+    except (EditError, ImageError) as error:
+        _fail(str(error), EXIT_PROBLEMS)
+    finally:
+        if detector is not None:
+            detector.close()
+        if segmenter is not None:
+            segmenter.close()
+    _print_edit(outcome, files, warnings)
+    if outcome.final is None:
+        _fail(IDENTITY_FAILED, EXIT_PROBLEMS)
 
 
 def _decimal(value: float | None, digits: int) -> str:

@@ -38,6 +38,7 @@ LAB_DIR_ENV = "GLOWLY_LAB_DIR"
 CACHE_DIR_ENV = "GLOWLY_CACHE_DIR"
 STATE_DIR_ENV = "GLOWLY_STATE_DIR"
 AGY_ENV = "GLOWLY_AGY"
+OUTPUT_DIR_ENV = "GLOWLY_OUTPUT_DIR"
 APP_FOLDER = "Glowly"
 XDG_FOLDER = "glowly"
 
@@ -53,6 +54,10 @@ def eval_dir() -> Path:
 
 def lab_dir() -> Path:
     return _from_env(LAB_DIR_ENV) or Path.home() / "Pictures" / "Glowly Lab"
+
+
+def output_dir() -> Path:
+    return _from_env(OUTPUT_DIR_ENV) or Path.home() / "Pictures" / "Glowly"
 
 
 def cache_dir(platform: str = sys.platform) -> Path:

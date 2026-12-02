@@ -14,6 +14,16 @@ Pré-requisitos e ideias que ainda não viraram fase. Ideia nova no meio de uma 
 - Decidir na F5, num ADR, como tratar trabalho longo no MCP: o SDK Python 2.3.0 fala a revisão 2026-07-28 e tem saída estruturada, mas não implementa a extensão de tarefas (notificações de progresso ou uma tool de consulta de job). Desde 2026-11-24 o Claude atende tasks e elicitation (no Claude Code, a partir da 2.1.304 e com servidor no protocolo 2026-07-28, a chamada vai para segundo plano depois de 2 minutos); conferir se o SDK Python já implementa tasks e usar elicitation para confirmar antes de gastar cota ([pesquisa](research/2026-12-01-claude-desktop-apps-and-mcp-tasks.md)).
 - Avaliar na F5 uma skill publicada pelo próprio servidor (extensão `io.modelcontextprotocol/skills`, beta público no Claude desde 2026-11-24) que ensine a escolher o look e a respeitar a cota, sem pedir para rodar código ([pesquisa](research/2026-12-01-claude-desktop-apps-and-mcp-tasks.md)).
 
+## Vindos da `GLW-003`
+
+- O modo `generative` (o pixel do modelo) depois da F8, se as notas mostrarem procura; as saídas do E9 reprovariam sempre.
+- Copiar o EXIF e o XMP para o TIFF de 16 bits, e gravar HEIC de 10 bits com o mapa de ganho HDR do iPhone; hoje a HEIC sai em 8 bits pelo `sips`.
+- A correção "só intenções tonais" da seção 10 do brief, que depende do vocabulário da F4.
+- Os dados de `umbrella`, `matte`, `petal` e `heirloom` pedem uma inclinação dos meios-tons que não cabe no contraste deles; o motor prioriza o contraste. Corrigir na calibração da F4.
+- Calibrar os limiares das duas escalas e o borrão da grade com saídas reais, pela taxa de likes da F8.
+- Silenciar as mensagens de log do TensorFlow Lite que o MediaPipe imprime no terminal.
+- As imagens de estilo próprias (`data/plates/`), que o E4 pedia, só se as notas da F8 mostrarem ganho.
+
 ## Depois da 1.0
 
 - Tradução do README e do `looks.md`.

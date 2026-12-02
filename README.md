@@ -139,7 +139,7 @@ flowchart LR
 | --- | --- | --- |
 | `GLW-001` | Foundation: package, schemas, looks as data, validation, CLI skeleton | done |
 | `GLW-002` | Lab: minimal pipeline, `glowly lab`, canary and the first E9 run (inconclusive on image quota) | done |
-| `GLW-003` | Color engine and checks: parametric engine, bilateral grid, LUT and CDL, retries | next |
+| `GLW-003` | Color engine and checks: parametric engine, bilateral grid, LUT and CDL, two-scale checks, retries and fallback, output like the original, `glowly edit` | in review |
 | `GLW-004` | Looks and references: LookSpec, reference breakdown, visual calibration of the core | planned |
 | `GLW-005` | Server and setup: tools, Antigravity provider, quota guard, zero-config install | planned |
 | `GLW-006` | Mac app (SwiftUI or a Claude artifact app, chosen in an ADR after `GLW-005`) | planned |
@@ -165,8 +165,11 @@ The package, the looks as open data and the maintenance CLI are in place; the MC
 ```sh
 uv sync
 uv run glowly looks --status core
+uv run glowly edit photo.heic --look umbrella
 scripts/verify.sh --quick
 ```
+
+`glowly edit` runs the parametric engine on your machine and spends no quota; it writes the result in the photo's own format and color profile, with a report, a `.cube` LUT, an ASC CDL and a before-and-after in `~/Pictures/Glowly/`. Run `uv run glowly lab setup` once to download the face and segmentation models that the checks use.
 
 A new look is one YAML file in `data/looks/` with a codename that describes its light and color. `uv run glowly data validate` checks it against the [schema](data/schema/look.schema.json), and `uv run glowly data docs` regenerates the catalog page.
 

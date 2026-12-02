@@ -39,6 +39,7 @@ O vocabulário do IPTC define `compositeWithTrainedAlgorithmicMedia` como "Edite
 - As fotos de iPhone voltam como HEIC, no perfil delas e com os metadados, sem dependência nova e sem codificador GPL.
 - O HEIC passa por uma compressão a mais, quase sem perda, e perde o HDR do iPhone. Isso fica no relatório e no backlog.
 - O TIFF de 16 bits perde o EXIF e o XMP até uma versão com gravador próprio. Isso fica no backlog.
+- Na geração, o ImageIO do `sips` mostrou que descarta do XMP os namespaces que não conhece: na HEIC sobrevive o `DigitalSourceType`, e os campos `glowly:` caem. Por isso, o look, o modo, a intensidade e as versões vão também na tag EXIF `Software` (`Glowly <versão> (look <codinome>, mode <modo>, intensity <valor>, data <versão>)`), em todos os formatos.
 - O Glowly passa a depender do `sips` do macOS para a HEIC. Uma versão do sistema que mude o comportamento quebra o teste de integração, que é pulado fora do macOS.
 - A seção 5 do brief (P12) e a 14 mudam junto com este ADR.
 

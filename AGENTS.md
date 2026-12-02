@@ -2,7 +2,7 @@
 
 Guia para qualquer agente de código (Claude Code, Codex, Cursor e afins) e para quem chega ao repositório. É a fonte compartilhada das regras, dos comandos e da estrutura; o `CLAUDE.md` importa este arquivo e acrescenta só o que é do Claude Code.
 
-Servidor MCP e CLI em Python que regrada fotos (luz, cor e grade) com o Nano Banana pela cota do plano Google AI da pessoa, sem mudar rosto, expressão, corpo, cabelo, roupa ou composição. O desenho completo está em [docs/brief.md](docs/brief.md). Desde a F1 (`GLW-001`), o repositório tem o pacote `glowly` com o modelo dos looks, os 32 looks como dados, a validação, a guarda de nomes e a CLI; servidor MCP, provedores e processamento de imagem vêm nas próximas fases.
+Servidor MCP e CLI em Python que regrada fotos (luz, cor e grade) com o Nano Banana pela cota do plano Google AI da pessoa, sem mudar rosto, expressão, corpo, cabelo, roupa ou composição. O desenho completo está em [docs/brief.md](docs/brief.md). Desde a F1 (`GLW-001`), o repositório tem o pacote `glowly` com o modelo dos looks, os 32 looks como dados, a validação, a guarda de nomes e a CLI; a F2 (`GLW-002`) trouxe o laboratório do modelo, e a F3 (`GLW-003`) o motor de cor, as checagens e o `glowly edit`. O servidor MCP vem na F5.
 
 ## Regras
 
@@ -39,8 +39,9 @@ O repositório segue o SPDD (Structured-Prompt-Driven Development, do [open-spdd
 | `uv run glowly data docs` / `data schema` | Regenera `docs/looks.md` e os esquemas em `data/schema/` (com `--check`, só confere) |
 | `uv run glowly guard scan` | Procura nomes da lista nos arquivos rastreados, sem mostrar o nome |
 | `uv run glowly guard hash <lista> --out data/guards/names.sha256` | Gera os hashes a partir da lista em claro, que fica no workspace privado, nunca no repositório |
-| `uv run glowly lab preflight` | Confere o `agy`, o conjunto de avaliação, o modelo de rosto e a cota de hoje, sem gastar cota |
-| `uv run glowly lab setup` | Baixa o modelo de rosto uma vez, conferido por SHA-256, com confirmação |
+| `uv run glowly edit <foto> --look <codinome> [--mode --intensity --from-model --output-dir]` | Regrada uma foto: `parametric` sem cota; `faithful` e `lut` a partir de uma saída do modelo já guardada (`--from-model`); grava no formato e no perfil do original, com relatório, `.cube`, `.cdl` e antes e depois em `~/Pictures/Glowly/AAAA-MM-DD/` (`GLOWLY_OUTPUT_DIR`) |
+| `uv run glowly lab preflight` | Confere o `agy`, o conjunto de avaliação, os modelos de rosto e de segmentação e a cota de hoje, sem gastar cota |
+| `uv run glowly lab setup` | Baixa os modelos de rosto e de segmentação uma vez, conferidos por SHA-256, com uma confirmação |
 | `uv run glowly lab canary` | Prova, com uma foto sem pessoa e uma instrução plantada, que o `agy` não vaza dado; roda antes de qualquer foto de pessoa e a cada versão nova do `agy` |
 | `uv run glowly lab list` / `lab run <exp> [--dry-run --photos --yes]` | Lista e roda os experimentos ([docs/lab.md](docs/lab.md)); `run` gasta cota do plano e pergunta antes |
 | `uv run glowly lab compare <original> <editada>` | Mede uma edição contra o original |
@@ -55,7 +56,7 @@ O repositório segue o SPDD (Structured-Prompt-Driven Development, do [open-spdd
 | `docs/adr/` | Decisões |
 | `docs/research/` | Pesquisas que sustentam o brief |
 | `spdd/` | Análises, canvases e revisões |
-| `src/glowly/` | Pacote: `models/` (look, rótulos e enums), `catalog/` (carregamento, regras, esquemas, `looks.md`), `guard/` (nomes), `prompts/` (camadas do prompt), `providers/` (o `agy`), `vision/` (imagem, cor, alinhamento, métricas, rostos), `lab/` (conjunto, cota, experimentos, execução, resultados), `cli.py` |
+| `src/glowly/` | Pacote: `models/` (look, regras, rótulos e enums), `catalog/` (carregamento, regras, esquemas, `looks.md`), `guard/` (nomes), `prompts/` (camadas do prompt), `providers/` (o `agy`), `vision/` (imagem de trabalho, ICC, Oklab, cor, scopes, alinhamento, métricas, rostos, segmentação, grade bilateral, LUT, CDL), `look/` (motor paramétrico e textura), `pipeline/` (checagens, tentativas, transferência, orquestração, saída), `lab/` (conjunto, cota, experimentos, execução, resultados), `cli.py` |
 | `data/` | Dados abertos (CC BY 4.0): `looks/`, `prompts/`, `schema/`, `rules/`, `guards/`, `VERSION` |
 | `tests/` | Testes por módulo, do catálogo real e da CLI |
 | `docs/eval-set.md` | Como montar o conjunto de avaliação, fora do repositório |

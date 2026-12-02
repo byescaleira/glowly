@@ -56,6 +56,9 @@ class FakeDetector:
         self.calls += 1
         return [Face(points, np.zeros(52, dtype=np.float64))]
 
+    def close(self) -> None:
+        self.calls = 0
+
 
 @dataclass
 class FakeSegmenter:
@@ -83,6 +86,9 @@ class FakeSegmenter:
             background=fit(source.background),
             others=empty,
         )
+
+    def close(self) -> None:
+        self.calls = 0
 
 
 def scene_detector(scene: Scene, shift: float = 0.0) -> FakeDetector:
