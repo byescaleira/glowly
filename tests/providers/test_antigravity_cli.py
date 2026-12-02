@@ -247,6 +247,31 @@ def test_the_reported_artifact_is_copied_and_the_conversations_cleaned(
     assert "glowly: agy conversations clean 93845617-c8ec-4de7-a6be-d560fae06644 -> 0" in log
 
 
+def test_a_misplaced_citation_still_finds_the_image_and_folders_go(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home = tmp_path / "home"
+    monkeypatch.setenv("HOME", str(home))
+    agy = make_fake_agy(tmp_path / "bin", "artifact-misplaced")
+    result = run_edit(agy, photo(tmp_path), "edit it", tmp_path / "keep", 60)
+    assert result.status is ProviderStatus.OK
+    assert result.image == tmp_path / "keep" / "out.jpg"
+    brain = home / ".gemini" / "antigravity-cli" / "brain"
+    assert not (brain / "93845617-c8ec-4de7-a6be-d560fae06644").exists()
+    log = (tmp_path / "keep" / "agy.err").read_text("utf-8")
+    assert "glowly: removed the agy folder of 93845617-c8ec-4de7-a6be-d560fae06644" in log
+
+
+def test_quota_in_the_reply_stops_as_quota_exhausted(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    agy = make_fake_agy(tmp_path / "bin", "quota-reply")
+    result = run_edit(agy, photo(tmp_path), "edit it", tmp_path / "keep", 60)
+    assert result.status is ProviderStatus.QUOTA_EXHAUSTED
+    assert "quota exceeded" in result.message
+
+
 def test_an_artifact_outside_the_agy_conversation_is_ignored(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:

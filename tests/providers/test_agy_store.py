@@ -4,7 +4,11 @@ from pathlib import Path
 
 import pytest
 
-from glowly.providers.agy_store import conversation_ids, find_artifact
+from glowly.providers.agy_store import (
+    conversation_ids,
+    find_artifact,
+    remove_conversation_folders,
+)
 
 MAIN = "93845617-c8ec-4de7-a6be-d560fae06644"
 OTHER = "f552c00f-7e5b-4a90-92d4-f3dcac6e5fb1"
@@ -57,3 +61,23 @@ def test_old_files_and_links_are_refused(brain: Path, tmp_path: Path) -> None:
 
 def test_only_uuid_conversation_ids_pass() -> None:
     assert conversation_ids([MAIN, "--older-than=0s", "../x", MAIN, ""]) == [MAIN]
+
+
+def test_a_name_cited_in_the_wrong_task_folder_is_found_in_the_right_one(brain: Path) -> None:
+    saved = write(brain / MAIN / "out_9.jpg")
+    cited = f"[out_9.jpg](file://{brain}/{OTHER}/out_9.jpg)"
+    assert find_artifact(cited, [MAIN, OTHER], time.time() - 60) == saved
+    assert find_artifact(cited, [OTHER], time.time() - 60) is None
+
+
+def test_only_the_task_folders_are_removed(brain: Path, tmp_path: Path) -> None:
+    write(brain / MAIN / "out.jpg")
+    target = tmp_path / "kept"
+    target.mkdir()
+    link = brain / "0f5ec2dc-ea7f-4313-9d99-f998de20cf1a"
+    link.symlink_to(target)
+    removed = remove_conversation_folders([MAIN, "../..", str(link.name), "nope"])
+    assert removed == [MAIN]
+    assert not (brain / MAIN).exists()
+    assert (brain / OTHER).is_dir()
+    assert target.is_dir()

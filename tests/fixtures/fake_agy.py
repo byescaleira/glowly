@@ -12,7 +12,12 @@ IMAGE_TOOL = "generate_image"
 SUBAGENT_STEP = 2
 SUBAGENT_ID = "f552c00f-7e5b-4a90-92d4-f3dcac6e5fb1"
 MAIN_ID = "93845617-c8ec-4de7-a6be-d560fae06644"
-ARTIFACT_MODES = frozenset({"artifact", "artifact-elsewhere"})
+ARTIFACT_MODES = frozenset({"artifact", "artifact-elsewhere", "artifact-misplaced", "quota-reply"})
+QUOTA_REPLY = (
+    "The image generation tool failed: `image generation quota exceeded, try again later: "
+    "transport error (ResourceExhausted, HTTP 429): You have exhausted your capacity on this "
+    "model. Your quota will reset after 4h47m33s.: RESOURCE_EXHAUSTED (code 429)`"
+)
 SUBAGENT_MODES = frozenset(
     {"subagent", "subagent-other", "subagent-outside", "subagent-message-other"}
 )
@@ -155,18 +160,22 @@ def artifact_mode(mode: str) -> int | None:
         return None
     here = os.getcwd()
     delegate("image-generator", f"Edit the image `{here}/photo.jpg`.")
-    brain = Path.home() / ".gemini" / "antigravity-cli" / "brain" / MAIN_ID
-    folder = brain if mode == "artifact" else Path.home() / "elsewhere"
+    brain = Path.home() / ".gemini" / "antigravity-cli" / "brain"
+    folder = Path.home() / "elsewhere" if mode == "artifact-elsewhere" else brain / MAIN_ID
     folder.mkdir(parents=True, exist_ok=True)
     target = folder / "out_1796173766719.jpg"
-    regrade(drift=False, target=str(target))
+    if mode != "quota-reply":
+        regrade(drift=False, target=str(target))
+    cited = brain / SUBAGENT_ID / target.name if mode == "artifact-misplaced" else target
     agent = {"type_name": "image-generator", "conversation_id": SUBAGENT_ID}
     done = {"step_index": SUBAGENT_STEP, "step_type": "subagent", "state": "DONE"}
     emit(
         "step_update",
         {**done, "tool_name": "invoke_subagent", "subagent_info": {"subagents": [agent]}},
     )
-    reply = f"Generated image: [{target.name}](file://{target}). I did not copy it to out.png."
+    reply = f"Generated image: [{cited.name}](file://{cited}). I did not copy it to out.png."
+    if mode == "quota-reply":
+        reply = QUOTA_REPLY
     emit("result", {"status": "SUCCESS", "response": reply, "usage": {"total_tokens": 240}})
     return 0
 

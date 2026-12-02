@@ -1,4 +1,5 @@
 import re
+import shutil
 import stat
 from collections.abc import Iterable
 from pathlib import Path
@@ -19,12 +20,16 @@ def conversation_ids(values: Iterable[str]) -> list[str]:
     return sorted({value for value in values if CONVERSATION_ID.match(value)})
 
 
-def _candidate(uri: str, brain: Path, allowed: set[str], since: float) -> tuple[float, Path] | None:
-    path = Path(unquote(uri[len(FILE_PREFIX) :]))
-    if path.parent.parent != brain or path.parent.name not in allowed:
-        return None
-    if not ARTIFACT_NAME.match(path.name):
-        return None
+def _cited_names(text: str, brain: Path) -> set[str]:
+    cited = (Path(unquote(uri[len(FILE_PREFIX) :])) for uri in FILE_URI.findall(text))
+    return {
+        path.name
+        for path in cited
+        if path.parent.parent == brain and ARTIFACT_NAME.match(path.name)
+    }
+
+
+def _candidate(path: Path, brain: Path, since: float) -> tuple[float, Path] | None:
     try:
         info = path.lstat()
         parent = path.parent.resolve(strict=True)
@@ -39,10 +44,26 @@ def _candidate(uri: str, brain: Path, allowed: set[str], since: float) -> tuple[
 
 def find_artifact(text: str, conversations: Iterable[str], since: float) -> Path | None:
     brain = brain_dir()
-    allowed = set(conversation_ids(conversations))
+    names = _cited_names(text, brain)
     found = [
         candidate
-        for uri in FILE_URI.findall(text)
-        if (candidate := _candidate(uri, brain, allowed, since)) is not None
+        for conversation in conversation_ids(conversations)
+        for name in names
+        if (candidate := _candidate(brain / conversation / name, brain, since)) is not None
     ]
     return max(found)[1] if found else None
+
+
+def remove_conversation_folders(conversations: Iterable[str]) -> list[str]:
+    brain = brain_dir()
+    removed: list[str] = []
+    for conversation in conversation_ids(conversations):
+        folder = brain / conversation
+        if folder.is_symlink() or not folder.is_dir():
+            continue
+        if folder.parent.resolve() != brain.resolve():
+            continue
+        shutil.rmtree(folder, ignore_errors=True)
+        if not folder.exists():
+            removed.append(conversation)
+    return removed

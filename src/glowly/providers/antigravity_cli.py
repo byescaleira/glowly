@@ -14,7 +14,11 @@ from pathlib import Path
 from typing import IO, cast
 from urllib.parse import unquote
 
-from glowly.providers.agy_store import conversation_ids, find_artifact
+from glowly.providers.agy_store import (
+    conversation_ids,
+    find_artifact,
+    remove_conversation_folders,
+)
 from glowly.providers.base import EditResult, ProviderStatus
 
 PHOTO_NAME = "photo.jpg"
@@ -47,6 +51,8 @@ MENTION = re.compile(
 ENVIRONMENT_KEYS = ("HOME", "USER", "LOGNAME", "PATH", "LANG", "LC_ALL", "LC_CTYPE", "TMPDIR")
 QUOTA_MARKERS = ("resource_exhausted", "quota", "rate limit")
 SAFETY_MARKERS = ("prohibited_content", "image_safety", "safety")
+QUOTA_REPLY_MARKERS = ("resource_exhausted", "quota exceeded", "exhausted your capacity")
+SAFETY_REPLY_MARKERS = ("prohibited_content", "image_safety")
 AUTH_MARKERS = ("authentication required", "not signed in", "login required")
 URL_PREFIXES = ("http://", "https://", "ftp://")
 NOT_SIGNED_IN = "agy is not signed in; run agy and sign in with your account"
@@ -390,6 +396,12 @@ def _has(text: str, markers: tuple[str, ...]) -> bool:
     return any(marker in text for marker in markers)
 
 
+def _reply_line(report: Report, markers: tuple[str, ...]) -> str:
+    lines = "".join(report.reply).splitlines()
+    found = next((line for line in lines if _has(line.lower(), markers)), "")
+    return found.strip(" >`")[:MESSAGE_LENGTH]
+
+
 def _image_observed(report: Report) -> bool:
     return IMAGE_TOOL in report.tools or report.image_subagent_done
 
@@ -401,11 +413,16 @@ def _classify(
     message = _message(report, errors)
     regular = output.is_file() and not output.is_symlink()
     has_output = regular and 0 < output.stat().st_size <= MAX_OUTPUT_BYTES
+    reply = "" if has_output else "".join(report.reply).lower()
+    quota_text, safety_text = _has(text, QUOTA_MARKERS), _has(text, SAFETY_MARKERS)
+    quota_reply, safety_reply = _has(reply, QUOTA_REPLY_MARKERS), _has(reply, SAFETY_REPLY_MARKERS)
+    quota_message = message if quota_text else _reply_line(report, QUOTA_REPLY_MARKERS)
+    safety_message = message if safety_text else _reply_line(report, SAFETY_REPLY_MARKERS)
     rules: list[tuple[bool, ProviderStatus, str]] = [
         (output.is_symlink(), ProviderStatus.ERROR, NOT_REGULAR),
         (_has(text, AUTH_MARKERS), ProviderStatus.ERROR, NOT_SIGNED_IN),
-        (_has(text, QUOTA_MARKERS), ProviderStatus.QUOTA_EXHAUSTED, message),
-        (_has(text, SAFETY_MARKERS), ProviderStatus.SAFETY_BLOCKED, message),
+        (quota_text or quota_reply, ProviderStatus.QUOTA_EXHAUSTED, quota_message),
+        (safety_text or safety_reply, ProviderStatus.SAFETY_BLOCKED, safety_message),
         (not report.has_result, ProviderStatus.ERROR, NO_RESULT),
         (has_output and not _image_observed(report), ProviderStatus.ERROR, NO_IMAGE_TOOL),
         (has_output, ProviderStatus.OK, ""),
@@ -429,6 +446,8 @@ def clean_conversations(agy: Path, conversations: list[str], keep: Path) -> None
             done = _run([str(agy), "conversations", "clean", "--yes", conversation], PROBE_TIMEOUT)
             code = "timeout" if done is None else str(done[0])
             log.write(f"glowly: agy conversations clean {conversation} -> {code}\n")
+        for conversation in remove_conversation_folders(conversations):
+            log.write(f"glowly: removed the agy folder of {conversation}\n")
 
 
 def _output(work: Path, report: Report, since: float) -> Path:
