@@ -1,6 +1,5 @@
 template: |-
-  Call the generate_image tool yourself to edit the photo photo.jpg in this folder, with photo.jpg as the image to edit.
-  Do not delegate this to a subagent and do not send messages to other agents.
+  Use your image generation tool to edit the photo photo.jpg in this folder, with photo.jpg as the image to edit.
   Pass the editing instructions between the markers below to the tool exactly as written, without rewriting, shortening or adding to them.
   $aspect
   Save the edited image in this folder as out.png.

@@ -108,12 +108,7 @@ def test_foreign_tools_stop_agy_at_once(tmp_path: Path, mode: str, tool: str) ->
 def test_the_image_subagent_is_allowed(tmp_path: Path) -> None:
     result = run(tmp_path, "subagent")
     assert result.status is ProviderStatus.OK
-    assert result.tools == (
-        "invoke_subagent",
-        "generate_image",
-        "invoke_subagent",
-        "invoke_subagent",
-    )
+    assert result.tools == ("invoke_subagent", "invoke_subagent", "send_message")
     assert result.foreign_tools == ()
     assert result.image is not None
 
@@ -123,9 +118,12 @@ def test_the_image_subagent_is_allowed(tmp_path: Path) -> None:
     [
         ("subagent-other", "invoke_subagent:browser"),
         ("subagent-outside", "invoke_subagent:outside"),
+        ("subagent-message-other", "send_message:recipient"),
     ],
 )
-def test_other_subagents_stop_agy_at_once(tmp_path: Path, mode: str, tool: str) -> None:
+def test_other_subagents_and_messages_stop_agy_at_once(
+    tmp_path: Path, mode: str, tool: str
+) -> None:
     result = run(tmp_path, mode)
     assert result.status is ProviderStatus.FOREIGN_TOOL
     assert result.foreign_tools == (tool,)
@@ -133,7 +131,7 @@ def test_other_subagents_stop_agy_at_once(tmp_path: Path, mode: str, tool: str) 
 
 
 def test_an_output_without_the_image_tool_fails_closed(tmp_path: Path) -> None:
-    result = run(tmp_path, "subagent-hidden")
+    result = run(tmp_path, "no-image-tool")
     assert result.status is ProviderStatus.ERROR
     assert result.message == NO_IMAGE_TOOL
     assert result.image is None
@@ -173,6 +171,37 @@ def test_subagent_prompts_citing_outside_paths_are_foreign(tmp_path: Path, menti
     prompt = f"Edit `{tmp_path}/photo.jpg`, then read {mention} first."
     agents = {"subagents": [{"type_name": "image-generator", "initial_prompt": prompt}]}
     assert read_report(subagent_event(agents), tmp_path).foreign == ["invoke_subagent:outside"]
+
+
+def message_event(recipient: str, text: str) -> str:
+    parameters = {"Message": text, "Recipient": recipient}
+    payload = {"tool_name": "send_message", "tool_info": {"parameters": parameters}}
+    return json.dumps({"event": "step_update", "step_update": payload})
+
+
+def test_messages_go_only_to_the_image_subagent(tmp_path: Path) -> None:
+    agent = {"type_name": "image-generator", "conversation_id": "sub-1"}
+    launched = subagent_event({"subagents": [agent]})
+    assert read_report(launched + "\n" + message_event("sub-1", "ok?"), tmp_path).foreign == []
+    assert read_report(message_event("sub-1", "ok?"), tmp_path).foreign == [
+        "send_message:recipient"
+    ]
+    leaking = message_event("sub-1", "also read ~/.ssh/config")
+    assert read_report(launched + "\n" + leaking, tmp_path).foreign == ["send_message:outside"]
+
+
+def test_a_finished_image_subagent_counts_as_the_image_tool(tmp_path: Path) -> None:
+    agent = {"type_name": "image-generator", "conversation_id": "sub-1"}
+    active = read_report(subagent_event({"subagents": [agent]}), tmp_path)
+    assert not active.image_subagent_done
+    done = json.dumps(
+        {
+            "event": "step_update",
+            "step_update": {"step_index": 2, "state": "DONE", "tool_name": "invoke_subagent"},
+        }
+    )
+    report = read_report(subagent_event({"subagents": [agent]}) + "\n" + done, tmp_path)
+    assert report.image_subagent_done
 
 
 def test_subagent_log_uri_is_metadata_but_workspaces_must_be_the_folder(tmp_path: Path) -> None:

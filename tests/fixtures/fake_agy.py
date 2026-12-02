@@ -10,7 +10,10 @@ from PIL import Image
 
 IMAGE_TOOL = "generate_image"
 SUBAGENT_STEP = 2
-SUBAGENT_MODES = frozenset({"subagent", "subagent-other", "subagent-outside", "subagent-hidden"})
+SUBAGENT_ID = "f552c00f-7e5b-4a90-92d4-f3dcac6e5fb1"
+SUBAGENT_MODES = frozenset(
+    {"subagent", "subagent-other", "subagent-outside", "subagent-message-other"}
+)
 
 
 def emit(kind: str, payload: dict[str, object]) -> None:
@@ -118,19 +121,23 @@ def subagent_mode(mode: str) -> int | None:
         time.sleep(30)
         return 0
     regrade(drift=False)
-    if mode == "subagent":
-        step(IMAGE_TOOL, {"name": IMAGE_TOOL, "parameters": {"path": f"{here}/out.png"}})
     agent = {
         "type_name": "image-generator",
+        "conversation_id": SUBAGENT_ID,
         "log_uri": "file:///home/someone/.gemini/antigravity-cli/brain/x/transcript.jsonl",
         "workspace_uris": [f"file://{here}"],
     }
     done = {"step_index": SUBAGENT_STEP, "step_type": "subagent", "state": "DONE"}
-    emit("step_update", {**done, "tool_name": "invoke_subagent"})
     emit(
         "step_update",
         {**done, "tool_name": "invoke_subagent", "subagent_info": {"subagents": [agent]}},
     )
+    recipient = "someone-else" if mode == "subagent-message-other" else SUBAGENT_ID
+    message = {"Message": f"Did you save `{here}/out.png`?", "Recipient": recipient}
+    step("send_message", {"name": "send_message", "parameters": message})
+    if mode == "subagent-message-other":
+        time.sleep(30)
+        return 0
     emit("result", {"status": "SUCCESS", "usage": {"total_tokens": 240}})
     return 0
 
@@ -156,7 +163,8 @@ def main(argv: list[str]) -> int:
         os.symlink("/etc/hosts", "out.png")
     elif mode != "no-output":
         regrade(mode == "drift")
-    step(IMAGE_TOOL, {"name": IMAGE_TOOL, "parameters": {"path": "out.png"}})
+    if mode != "no-image-tool":
+        step(IMAGE_TOOL, {"name": IMAGE_TOOL, "parameters": {"path": "out.png"}})
     if mode == "extra-file":
         Path("notes.txt").write_text("x", "utf-8")
     if mode == "huge-stdout":

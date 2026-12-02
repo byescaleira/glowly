@@ -31,6 +31,8 @@ MAX_MODELS = 50
 MESSAGE_LENGTH = 200
 IMAGE_TOOL = "generate_image"
 SUBAGENT_TOOL = "invoke_subagent"
+MESSAGE_TOOL = "send_message"
+DONE_STATE = "DONE"
 ALLOWED_TOOLS = frozenset(
     {IMAGE_TOOL, "view_file", "list_dir", "find_by_name", "write_to_file", "ask_permission"}
 )
@@ -49,7 +51,7 @@ NOT_SIGNED_IN = "agy is not signed in; run agy and sign in with your account"
 NO_RESULT = "agy ended without a result event"
 TOO_LARGE = "agy report is larger than 4 MiB"
 NOT_REGULAR = "out.png must be a regular file"
-NO_IMAGE_TOOL = "agy wrote out.png but generate_image was not observed"
+NO_IMAGE_TOOL = "agy wrote out.png without generate_image or the image-generator subagent"
 SESSION_DENY = ("read_url(*)", "execute_url(*)", "mcp(*)", "command(*)")
 SESSION_SETTINGS = json.dumps({"permissions": {"deny": list(SESSION_DENY)}}, separators=(",", ":"))
 
@@ -79,6 +81,8 @@ class Report:
     total_tokens: int | None = None
     has_result: bool = False
     subagent_steps: set[int] = field(default_factory=set[int])
+    subagent_conversations: set[str] = field(default_factory=set[str])
+    image_subagent_done: bool = False
 
 
 def minimal_environment() -> dict[str, str]:
@@ -195,6 +199,7 @@ def _subagent_problem(report: Report, event: dict[str, object]) -> str | None:
     step = event.get("step_index")
     step_key = step if isinstance(step, int) else None
     if info is None and step_key is not None and step_key in report.subagent_steps:
+        report.image_subagent_done |= event.get("state") == DONE_STATE
         return None
     agents = _subagents(info)
     if not agents:
@@ -207,12 +212,34 @@ def _subagent_problem(report: Report, event: dict[str, object]) -> str | None:
         return "outside"
     if step_key is not None:
         report.subagent_steps.add(step_key)
+    conversations = (agent.get("conversation_id") for agent in agents)
+    report.subagent_conversations.update(c for c in conversations if isinstance(c, str) and c)
+    if event.get("state") == DONE_STATE:
+        report.image_subagent_done = True
+    return None
+
+
+def _message_problem(report: Report, event: dict[str, object]) -> str | None:
+    info = event.get("tool_info")
+    parameters = cast(dict[str, object], info).get("parameters") if isinstance(info, dict) else None
+    if not isinstance(parameters, dict):
+        return "recipient"
+    fields = {
+        str(key).lower(): value for key, value in cast(dict[object, object], parameters).items()
+    }
+    recipient = fields.get("recipient")
+    if not isinstance(recipient, str) or recipient not in report.subagent_conversations:
+        return "recipient"
+    if _mentions_outside(fields.get("message"), report.folder):
+        return "outside"
     return None
 
 
 def _tool_problem(report: Report, tool: str, event: dict[str, object]) -> str | None:
-    if tool == SUBAGENT_TOOL:
-        problem = _subagent_problem(report, event)
+    checks = {SUBAGENT_TOOL: _subagent_problem, MESSAGE_TOOL: _message_problem}
+    check = checks.get(tool)
+    if check is not None:
+        problem = check(report, event)
         if problem is not None:
             return f"{tool}:{problem}"
     elif tool not in ALLOWED_TOOLS:
@@ -344,6 +371,10 @@ def _has(text: str, markers: tuple[str, ...]) -> bool:
     return any(marker in text for marker in markers)
 
 
+def _image_observed(report: Report) -> bool:
+    return IMAGE_TOOL in report.tools or report.image_subagent_done
+
+
 def _classify(
     report: Report, errors: str, code: int | None, output: Path
 ) -> tuple[ProviderStatus, str]:
@@ -357,7 +388,7 @@ def _classify(
         (_has(text, QUOTA_MARKERS), ProviderStatus.QUOTA_EXHAUSTED, message),
         (_has(text, SAFETY_MARKERS), ProviderStatus.SAFETY_BLOCKED, message),
         (not report.has_result, ProviderStatus.ERROR, NO_RESULT),
-        (has_output and IMAGE_TOOL not in report.tools, ProviderStatus.ERROR, NO_IMAGE_TOOL),
+        (has_output and not _image_observed(report), ProviderStatus.ERROR, NO_IMAGE_TOOL),
         (has_output, ProviderStatus.OK, ""),
         (code == 0, ProviderStatus.NO_OUTPUT, "agy finished without writing out.png"),
     ]
