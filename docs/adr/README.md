@@ -26,3 +26,4 @@ Título do arquivo em inglês, conteúdo em pt-BR, uma decisão por ADR, número
 | [0006](0006-pydantic-models-as-the-source-of-truth.md) | Modelos pydantic como fonte da verdade dos dados | Aceito |
 | [0007](0007-guard-artist-names-with-hashes.md) | Guardar nomes de artistas por hashes | Aceito |
 | [0008](0008-run-the-model-lab-isolated-with-pre-registered-criteria.md) | Rodar o laboratório do modelo isolado e com critérios registrados antes | Aceito |
+| [0009](0009-record-the-e9-run-as-inconclusive-by-image-quota.md) | Registrar o E9 como inconclusivo pela cota de imagens e manter a rota do plano | Aceito |

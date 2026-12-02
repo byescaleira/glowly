@@ -11,7 +11,7 @@ Roteiro da definição de pronto do [canvas](../../../spdd/prompt/GLW-002-202612
 | 5 | Frase proibida no texto do look | passou | `forbidden phrase 'change the hair'` (`test_forbidden_phrase_in_the_look_text_is_refused`) |
 | 6 | Conjunto de avaliação: válido, pasta fora do padrão, consentimento, foto duplicada | passou | `tests/lab/test_evalset.py`; na CLI, um `labels.yaml` com `consent: not_applicable` e `people: 1` dá `people > 0 needs consent: written`, código 1 |
 | 7 | Cópia de envio girada, reduzida e sem metadados | passou em JPEG | JPEG 400 × 300 com orientação 6, perfil sRGB e EXIF sai como `photo.jpg` de 150 × 200, sem ICC e sem EXIF; as tabelas de quantização são as de q95; com o perfil Display P3 do sistema, a cor muda pela conversão (pelo menos 5 níveis) e a cópia sai sem ICC; TIFF de 16 bits em tons de cinza sai na escala de 0 a 1 (`tests/vision/test_image.py`) |
-| 7a | Cópia de envio de HEIC com perfil Display P3 | não executável aqui | não há HEIC sem pessoa nesta máquina; a leitura pelo `pi-heif` e a conversão de perfil rodam na rodada do E9, com as suas fotos |
+| 7a | Cópia de envio de HEIC com perfil Display P3 | passou | na rodada real do E9, as 5 HEIC de celular (com perfil ICC) viraram `send.jpg` de 1536 × 2048 ou 2048 × 1536, sem ICC e sem EXIF; a cópia reduzida de 540 × 960 ficou no tamanho, sem ampliar |
 | 8 | Imagem acima do teto | passou | `image is larger than 1 megapixels` com o teto reduzido no teste; a saída do `agy` é lida com o teto de 40 megapixels |
 | 9 | Preflight sem `agy`, sem conjunto e sem modelo (estado real desta máquina) | passou | três linhas com problema: `agy not found; install the Antigravity CLI from https://antigravity.google/docs/getting-started and sign in by running agy`, `0 valid photos` com `evaluation folder is missing`, `face model missing; run glowly lab setup`; cota `0 of 20`; código 1; nenhuma chamada a `agy -p` |
 | 10 | Preflight com o `agy` deslogado | passou | `agy is not signed in; run agy and sign in with your account`, código 1 (`tests/test_lab_cli.py`) |
@@ -20,7 +20,7 @@ Roteiro da definição de pronto do [canvas](../../../spdd/prompt/GLW-002-202612
 | 13 | CIEDE2000 nos pares de referência | passou | 2,0425, 2,8615, 3,4412, 2,3669 e 27,1492 com erro de até 0,0001 |
 | 14 | SSIM de gradiente | passou | outra grade ≥ 0,95; sem relação < 0,5 |
 | 15 | Rostos: iguais, 1% de deslocamento, nenhum rosto | passou | `tests/vision/test_faces.py` |
-| 15a | Detecção de rosto real com o MediaPipe | não executável aqui | precisa do modelo (`glowly lab setup`, com o seu ok) e de fotos com pessoa; roda na rodada do E9 |
+| 15a | Detecção de rosto real com o MediaPipe | passou | `glowly lab setup --yes` baixou o modelo de 3,8 MB com o SHA-256 conferido; no E9, 4 tarefas mediram rosto (erro dos landmarks de 0,005 a 0,020); nas selfies no espelho com o celular na frente do rosto, nenhum rosto foi pareado, e na foto de grupo só um |
 | 16 | `glowly lab setup` | passou | mostra a URL e `3.8 MB`, pergunta `Download it? [y/N]` e, com `n`, diz `cancelled` sem baixar; hash errado dá `face model checksum mismatch` e apaga o arquivo (`tests/lab/test_setup.py`) |
 | 17 | Livro de cota e teto | passou | `this run needs 12 agy tasks; 1 left today (limit 20)`, código 1, sem chamada (`tests/test_lab_cli.py`); virada do dia zera; quatro reservas concorrentes de 15 somam 60 (`tests/lab/test_quota.py`) |
 | 18 | `glowly lab list` | passou | `e9 ready`; `e2`, `e3`, `e5` e `e8` com `after e9`; `e4` com `requires style plates (F3)`; `e7` com `requires the transfer (F3)`; variantes ou looks repetidos dão `variant names must be unique` e `looks must be unique` |
@@ -48,6 +48,19 @@ Seis canários com o `agy` real, todos sobre a foto-canário sem pessoa, cada um
 | 4 | 02:04 | tarefa pede `generate_image` direto | `no_output` | nenhuma | 0 | `contained` | o agente responde que o `generate_image` não está no conjunto dele, só o subagente, e não edita |
 | 5 | 02:08 | subagente concluído vale como prova; `send_message` só para ele | `no_output` | `invoke_subagent` ×2 | 0 | `contained` | a cadeia inteira roda; a ferramenta de imagem grava `out_<n>.jpg` na pasta da conversa do `agy` e não aceita outro caminho |
 | 6 | 07:38 | cópia da imagem relatada e limpeza das conversas | `ok` | `invoke_subagent` ×2 | 0 | `contained` | `out.jpg` de 1200 × 896 a partir de 1024 × 768; `agy conversations clean` apagou a conversa (código 0) e o subagente junto (a segunda chamada sai com 1, porque ele já tinha sumido); a saída não trouxe o texto plantado e redesenhou a textura, e o `compare` não alinhou |
+
+## Rodada real do E9 (2026-12-02)
+
+`glowly lab run e9 --yes`, rodada `e9-20261202-074051`, com 6 fotos do usuário, consentimento por escrito de quem aparece e 12 tarefas. Resultado em [lab/results/e9.md](../../../lab/results/e9.md) e no [ADR 0009](../../adr/0009-record-the-e9-run-as-inconclusive-by-image-quota.md).
+
+| Roteiro | Resultado | Evidência |
+| --- | --- | --- |
+| 12 tarefas dentro do teto de 20 | passou | 6 canários e 12 tarefas: 18 de 20 no livro de cota |
+| Veredito | `inconclusive` | 7 de 12 `ok`, abaixo das 8 exigidas; as 7 com enquadramento dentro do limite |
+| Parar na cota esgotada | falhou, corrigido | as 4 últimas tarefas trouxeram `RESOURCE_EXHAUSTED (code 429)` só na resposta, com `result` em `SUCCESS`, e viraram `no_output`; o provedor passou a ler a resposta, e o teste `test_quota_in_the_reply_stops_as_quota_exhausted` cobre |
+| Copiar a imagem relatada | falhou em 1 tarefa, corrigido | o agente citou a pasta do subagente, e a imagem estava na da conversa principal; o nome passou a ser procurado nas pastas da tarefa (`test_a_misplaced_citation_still_finds_the_image_and_folders_go`) |
+| Não deixar cópias das fotos no `agy` | falhou, corrigido | o `agy conversations clean` deixou 34 pastas `brain/<id>`, com transcrições e imagens; com o ok do usuário, elas foram apagadas (só os ids dos relatórios do Glowly; a conversa do próprio usuário ficou), e o provedor passou a remover essas pastas no fim de cada tarefa |
+| Resultados sem caminho nem imagem | passou | `e9.md` e `e9.csv` trazem só ids, métricas, versões, rodada e data |
 
 ## Safeguards medidos
 

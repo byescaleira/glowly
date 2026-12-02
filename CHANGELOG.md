@@ -21,6 +21,8 @@ Todas as mudanças relevantes do Glowly. O formato segue o [Keep a Changelog](ht
 - Os sete experimentos da F2 definidos com critérios registrados antes de rodar, em `lab/experiments/`.
 - O provedor do `agy` lê o relato em fluxo, aceita só uma lista de ferramentas, encerra o `agy` na primeira ferramenta estranha e passa só um ambiente mínimo; `glowly lab canary` prova com uma foto sem pessoa que um texto plantado não tira dado da máquina.
 - O prompt de edição como dado (`data/prompts/`, `data/rules/preservation.yaml`) com três esquemas públicos novos em `data/schema/`; `data/VERSION` 0.2.0.
+- O provedor do `agy` aceita só o subagente embutido `image-generator` e mensagens a ele, copia só a imagem que a tarefa relata na pasta da conversa do `agy`, apaga as conversas da tarefa e as pastas que elas deixam, e para na cota esgotada também quando ela só aparece na resposta do agente.
+- Primeira rodada real do E9 em `lab/results/`, registrada como inconclusiva pela cota de imagens ([ADR 0009](docs/adr/0009-record-the-e9-run-as-inconclusive-by-image-quota.md)).
 
 ### Changed
 
