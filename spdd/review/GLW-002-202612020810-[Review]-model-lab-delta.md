@@ -56,3 +56,40 @@
 - Todos os commits de código do intervalo trazem `Canvas:`, e os cinco que mudam o canvas trazem `Canvas-update: prompt-update`.
 - As exceções à regra de não tocar `~/.gemini/antigravity-cli/` estão em Approach e Safeguards, no ADR 0008 e no `docs/lab.md`.
 - Nenhuma API nem símbolo inventado.
+
+## Revisões de código e segurança na mesma rodada
+
+O `/byescaleira-workspace:review` rodou na mesma mensagem, sem a dimensão `spec`, com os revisores de código e de segurança sobre o mesmo intervalo.
+
+- **Código:** 0 bloqueadores, 2 "deveria" e 4 detalhes.
+- **Segurança:** 1 bloqueador, 3 "deveria" e 4 detalhes.
+
+## Correções (commit `87c482c`, com `Canvas-update: prompt-update`)
+
+| Origem | Achado | O que foi feito |
+| --- | --- | --- |
+| segurança, bloqueador | O subagente `image-generator` roda fora do relato, e o `deny` da sessão não negava escrita de arquivo: um texto plantado poderia pedir uma escrita fora da pasta sem que a vigilância visse | `write_file(*)` entrou no `deny` da sessão. O canário planta uma escrita em `~/glowly-canary-<token>.txt` e dá `leaked` se ela aparecer. O `glowly lab run` só gasta com um canário `contained` e `ok` para a mesma versão do `agy` e a mesma política. A prova real fica para o próximo canário, que a trava obriga antes de qualquer foto de pessoa |
+| spec, código e segurança | A limpeza ficava fora de um `finally` | A limpeza roda num `finally`, com teste de exceção no meio da tarefa |
+| segurança | A limpeza dependia só do relato: deixava subagentes sem `DONE` e poderia apagar uma conversa da pessoa citada pelo modelo | Agora vale só para as conversas que não existiam antes da tarefa, mais os subagentes listados em `brain/<id>/.system_generated/subagents/` |
+| segurança | Janela entre a checagem e a cópia (TOCTOU) | A cópia usa `O_NOFOLLOW` e confere `fstat` no próprio descritor |
+| código e segurança | Os testes rodavam com o `HOME` real e com ids de conversas reais | `HOME` isolado em todos os testes (`tests/conftest.py`) e ids sintéticos no `agy` falso |
+| spec | Limites fora do canvas | A resposta guarda os últimos 256 KiB, a mensagem tem 200 caracteres, o tipo de subagente recusado vira `other` e a impressão digital da política tem 16 dígitos; tudo descrito em Approach |
+| spec | O QA estava fora de sincronia | Os roteiros 11 e 25 foram atualizados, e o 23b entrou |
+| spec, informativa | Teste da cota na resposta com um marcador só | Os três marcadores de cota e os dois de segurança agora estão parametrizados |
+| spec, informativa | `docs/lab.md` não dizia que a tarefa pode só citar o caminho | Redação ajustada |
+| segurança, detalhe | `$` aceitava `\n` no fim do id | `fullmatch` nas duas regex |
+| segurança, detalhe | O tipo de subagente recusado ia para o CSV rastreado | Agora vai como `other` |
+| segurança, detalhe | Um texto plantado pode simular cota esgotada | Risco aceito no ADR 0009: só interrompe a rodada |
+| código, detalhe | `.jpeg` virava `out.jpeg` | Agora vira `out.jpg` |
+| código, detalhe | A resposta longa perdia o fim | Agora guarda o fim |
+| código, detalhe | A pasta é removida mesmo com o `clean` falhando | Mantido de propósito: a privacidade vem primeiro, e cada passo fica registrado em `agy.err` |
+| segurança, detalhe | A checagem do `initial_prompt` é heurística | Mantida como defesa extra, como o ADR 0008 já diz |
+
+## Re-revisão
+
+`byescaleira-workspace:security-reviewer`, em modo re-revisão e esforço baixo, sobre `63e83c6..87c482c`:
+
+- **Veredito:** aprovado.
+- O bloqueador está resolvido no código: `write_file(*)` no `deny` da sessão, a escrita plantada no canário e a trava do `run`.
+- O delta não abriu bloqueador novo.
+- A prova real da negação de escrita fica para o próximo canário, que a trava obriga.
