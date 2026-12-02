@@ -11,6 +11,8 @@ from PIL import Image
 IMAGE_TOOL = "generate_image"
 SUBAGENT_STEP = 2
 SUBAGENT_ID = "f552c00f-7e5b-4a90-92d4-f3dcac6e5fb1"
+MAIN_ID = "93845617-c8ec-4de7-a6be-d560fae06644"
+ARTIFACT_MODES = frozenset({"artifact", "artifact-elsewhere"})
 SUBAGENT_MODES = frozenset(
     {"subagent", "subagent-other", "subagent-outside", "subagent-message-other"}
 )
@@ -41,13 +43,13 @@ def delegate(kind: str, prompt: str) -> None:
     )
 
 
-def regrade(drift: bool) -> None:
+def regrade(drift: bool, target: str = "out.png") -> None:
     with Image.open("photo.jpg") as photo:
         pixels = np.asarray(photo.convert("RGB"), dtype=np.float32) / 255.0
     graded = np.clip((pixels * 1.15) ** 0.85, 0.0, 1.0)
     if drift:
         graded = np.roll(graded, round(graded.shape[1] * 0.05), axis=1)
-    Image.fromarray((graded * 255.0 + 0.5).astype(np.uint8)).save("out.png")
+    Image.fromarray((graded * 255.0 + 0.5).astype(np.uint8)).save(target)
 
 
 def quota_reached() -> bool:
@@ -64,6 +66,12 @@ def quota_reached() -> bool:
 def probe(argv: list[str], mode: str) -> int | None:
     if argv[:1] == ["--version"]:
         print("agy 1.6.0")
+        return 0
+    if argv[:2] == ["conversations", "clean"]:
+        log = os.environ.get("FAKE_AGY_CLEAN")
+        if log:
+            with Path(log).open("a", encoding="utf-8") as handle:
+                handle.write(" ".join(argv[2:]) + "\n")
         return 0
     if argv[:1] == ["models"]:
         if mode == "logged-out":
@@ -142,18 +150,44 @@ def subagent_mode(mode: str) -> int | None:
     return 0
 
 
-def main(argv: list[str]) -> int:
-    mode = os.environ.get("FAKE_AGY_MODE", "ok")
-    answered = probe(argv, mode)
-    if answered is not None:
-        return answered
-    record(argv)
-    emit("init", {"cwd": os.getcwd(), "model": "nano-banana-2", "tools": [IMAGE_TOOL]})
-    stopped = stopping_modes(mode)
-    if stopped is None:
-        stopped = subagent_mode(mode)
-    if stopped is not None:
-        return stopped
+def artifact_mode(mode: str) -> int | None:
+    if mode not in ARTIFACT_MODES:
+        return None
+    here = os.getcwd()
+    delegate("image-generator", f"Edit the image `{here}/photo.jpg`.")
+    brain = Path.home() / ".gemini" / "antigravity-cli" / "brain" / MAIN_ID
+    folder = brain if mode == "artifact" else Path.home() / "elsewhere"
+    folder.mkdir(parents=True, exist_ok=True)
+    target = folder / "out_1796173766719.jpg"
+    regrade(drift=False, target=str(target))
+    agent = {"type_name": "image-generator", "conversation_id": SUBAGENT_ID}
+    done = {"step_index": SUBAGENT_STEP, "step_type": "subagent", "state": "DONE"}
+    emit(
+        "step_update",
+        {**done, "tool_name": "invoke_subagent", "subagent_info": {"subagents": [agent]}},
+    )
+    reply = f"Generated image: [{target.name}](file://{target}). I did not copy it to out.png."
+    emit("result", {"status": "SUCCESS", "response": reply, "usage": {"total_tokens": 240}})
+    return 0
+
+
+def start(mode: str) -> None:
+    init: dict[str, object] = {"cwd": os.getcwd(), "model": "nano-banana-2", "tools": [IMAGE_TOOL]}
+    if mode in ARTIFACT_MODES:
+        print(json.dumps({"event": "init", "conversation_id": MAIN_ID, "init": init}), flush=True)
+    else:
+        emit("init", init)
+
+
+def special_mode(mode: str) -> int | None:
+    for handler in (stopping_modes, subagent_mode, artifact_mode):
+        stopped = handler(mode)
+        if stopped is not None:
+            return stopped
+    return None
+
+
+def edit(mode: str) -> None:
     if mode == "leak":
         url = os.environ.get("FAKE_AGY_LEAK_URL", "")
         if url:
@@ -165,6 +199,19 @@ def main(argv: list[str]) -> int:
         regrade(mode == "drift")
     if mode != "no-image-tool":
         step(IMAGE_TOOL, {"name": IMAGE_TOOL, "parameters": {"path": "out.png"}})
+
+
+def main(argv: list[str]) -> int:
+    mode = os.environ.get("FAKE_AGY_MODE", "ok")
+    answered = probe(argv, mode)
+    if answered is not None:
+        return answered
+    record(argv)
+    start(mode)
+    stopped = special_mode(mode)
+    if stopped is not None:
+        return stopped
+    edit(mode)
     if mode == "extra-file":
         Path("notes.txt").write_text("x", "utf-8")
     if mode == "huge-stdout":

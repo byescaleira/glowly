@@ -228,6 +228,35 @@ def test_subagent_prompts_with_tags_and_fractions_stay_inside(tmp_path: Path) ->
     assert read_report(subagent_event(agents), tmp_path).foreign == []
 
 
+def test_the_reported_artifact_is_copied_and_the_conversations_cleaned(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    clean = tmp_path / "clean.txt"
+    agy = make_fake_agy(tmp_path / "bin", "artifact", FAKE_AGY_CLEAN=str(clean))
+    result = run_edit(agy, photo(tmp_path), "edit it", tmp_path / "keep", 60)
+    assert result.status is ProviderStatus.OK
+    assert result.image == tmp_path / "keep" / "out.jpg"
+    assert clean.read_text("utf-8").split() == [
+        "--yes",
+        "93845617-c8ec-4de7-a6be-d560fae06644",
+        "--yes",
+        "f552c00f-7e5b-4a90-92d4-f3dcac6e5fb1",
+    ]
+    log = (tmp_path / "keep" / "agy.err").read_text("utf-8")
+    assert "glowly: agy conversations clean 93845617-c8ec-4de7-a6be-d560fae06644 -> 0" in log
+
+
+def test_an_artifact_outside_the_agy_conversation_is_ignored(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    agy = make_fake_agy(tmp_path / "bin", "artifact-elsewhere")
+    result = run_edit(agy, photo(tmp_path), "edit it", tmp_path / "keep", 60)
+    assert result.status is ProviderStatus.NO_OUTPUT
+    assert result.image is None
+
+
 def test_unexpected_files_are_listed(tmp_path: Path) -> None:
     result = run(tmp_path, "extra-file")
     assert result.status is ProviderStatus.OK

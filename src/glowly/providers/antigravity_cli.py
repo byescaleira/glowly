@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import IO, cast
 from urllib.parse import unquote
 
+from glowly.providers.agy_store import conversation_ids, find_artifact
 from glowly.providers.base import EditResult, ProviderStatus
 
 PHOTO_NAME = "photo.jpg"
@@ -29,6 +30,7 @@ EXIT_WAIT_SECONDS = 5
 POLL_SECONDS = 0.2
 MAX_MODELS = 50
 MESSAGE_LENGTH = 200
+REPLY_LIMIT = 256 * 1024
 IMAGE_TOOL = "generate_image"
 SUBAGENT_TOOL = "invoke_subagent"
 MESSAGE_TOOL = "send_message"
@@ -83,6 +85,18 @@ class Report:
     subagent_steps: set[int] = field(default_factory=set[int])
     subagent_conversations: set[str] = field(default_factory=set[str])
     image_subagent_done: bool = False
+    conversation: str | None = None
+    reply: list[str] = field(default_factory=list[str])
+    reply_size: int = 0
+
+    def conversations(self) -> list[str]:
+        own = [self.conversation] if self.conversation else []
+        return conversation_ids([*own, *self.subagent_conversations])
+
+    def add_reply(self, text: object) -> None:
+        if isinstance(text, str) and text and self.reply_size + len(text) <= REPLY_LIMIT:
+            self.reply.append(text)
+            self.reply_size += len(text)
 
 
 def minimal_environment() -> dict[str, str]:
@@ -272,6 +286,10 @@ def read_event(report: Report, line: str) -> str | None:
     if parsed is None:
         return None
     kind, event = parsed
+    conversation = event.get("conversation_id")
+    if kind == "init" and isinstance(conversation, str):
+        report.conversation = conversation
+    report.add_reply(event.get("text_delta"))
     model = event.get("model")
     if isinstance(model, str) and model:
         report.model = model
@@ -286,6 +304,7 @@ def read_event(report: Report, line: str) -> str | None:
         report.has_result = True
         report.status = str(event.get("status") or "")
         report.error = str(event.get("error") or "")
+        report.add_reply(event.get("response"))
         usage = event.get("usage")
         if isinstance(usage, dict):
             tokens = cast(dict[str, object], usage).get("total_tokens")
@@ -404,6 +423,22 @@ def _stopped_status(stop: str, report: Report, timeout: int) -> tuple[ProviderSt
     return ProviderStatus.ERROR, TOO_LARGE
 
 
+def clean_conversations(agy: Path, conversations: list[str], keep: Path) -> None:
+    with (keep / ERRORS_NAME).open("a", encoding="utf-8") as log:
+        for conversation in conversation_ids(conversations):
+            done = _run([str(agy), "conversations", "clean", "--yes", conversation], PROBE_TIMEOUT)
+            code = "timeout" if done is None else str(done[0])
+            log.write(f"glowly: agy conversations clean {conversation} -> {code}\n")
+
+
+def _output(work: Path, report: Report, since: float) -> Path:
+    output = work / OUTPUT_NAME
+    if output.exists() or output.is_symlink():
+        return output
+    artifact = find_artifact("".join(report.reply), report.conversations(), since)
+    return artifact if artifact is not None else output
+
+
 def run_edit(
     agy: Path, photo: Path, task_text: str, keep: Path, timeout: int = TASK_TIMEOUT
 ) -> EditResult:
@@ -412,6 +447,7 @@ def run_edit(
         work = Path(temporary)
         shutil.copyfile(photo, work / PHOTO_NAME)
         session = Session(Report(work))
+        since = time.time()
         started = time.monotonic()
         with (keep / ERRORS_NAME).open("wb") as errors_file:
             process = subprocess.Popen(
@@ -428,7 +464,7 @@ def run_edit(
         seconds = time.monotonic() - started
         (keep / REPORT_NAME).write_bytes(bytes(session.kept))
         errors = (keep / ERRORS_NAME).read_bytes()[:STREAM_LIMIT].decode("utf-8", "replace")
-        output = work / OUTPUT_NAME
+        output = _output(work, session.report, since)
         known = {PHOTO_NAME, OUTPUT_NAME}
         unexpected = tuple(sorted(path.name for path in work.iterdir() if path.name not in known))
         if session.stop is not None:
@@ -437,9 +473,10 @@ def run_edit(
             status, message = _classify(session.report, errors, code, output)
         image = None
         if status is ProviderStatus.OK:
-            image = keep / OUTPUT_NAME
+            image = keep / f"out{output.suffix.lower()}"
             shutil.copyfile(output, image)
     report = session.report
+    clean_conversations(agy, report.conversations(), keep)
     return EditResult(
         status=status,
         image=image,

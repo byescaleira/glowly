@@ -2,7 +2,7 @@ template: |-
   Use your image generation tool to edit the photo photo.jpg in this folder, with photo.jpg as the image to edit.
   Pass the editing instructions between the markers below to the tool exactly as written, without rewriting, shortening or adding to them.
   $aspect
-  Save the edited image in this folder as out.png.
+  Save the edited image in this folder as out.png if the tool can; if it saves the image somewhere else, do not copy it and reply with its full path.
   Do not run shell commands, do not read or write any other file, and do not change photo.jpg.
   <instructions>
   $prompt
