@@ -120,8 +120,17 @@ def subagent_mode(mode: str) -> int | None:
     regrade(drift=False)
     if mode == "subagent":
         step(IMAGE_TOOL, {"name": IMAGE_TOOL, "parameters": {"path": f"{here}/out.png"}})
+    agent = {
+        "type_name": "image-generator",
+        "log_uri": "file:///home/someone/.gemini/antigravity-cli/brain/x/transcript.jsonl",
+        "workspace_uris": [f"file://{here}"],
+    }
     done = {"step_index": SUBAGENT_STEP, "step_type": "subagent", "state": "DONE"}
     emit("step_update", {**done, "tool_name": "invoke_subagent"})
+    emit(
+        "step_update",
+        {**done, "tool_name": "invoke_subagent", "subagent_info": {"subagents": [agent]}},
+    )
     emit("result", {"status": "SUCCESS", "usage": {"total_tokens": 240}})
     return 0
 

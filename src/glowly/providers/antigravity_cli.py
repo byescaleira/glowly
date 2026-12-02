@@ -175,14 +175,19 @@ def _mentions_outside(info: object, folder: Path) -> bool:
     return any(_escapes(mention, folder) for mention in mentions)
 
 
-def _subagent_kinds(info: object) -> list[object]:
+def _subagents(info: object) -> list[dict[str, object]]:
     agents = cast(dict[str, object], info).get("subagents") if isinstance(info, dict) else None
     if not isinstance(agents, list):
         return []
     return [
-        cast(dict[str, object], agent).get("type_name") if isinstance(agent, dict) else None
+        cast(dict[str, object], agent) if isinstance(agent, dict) else {}
         for agent in cast(list[object], agents)
     ]
+
+
+def _agent_outside(agent: dict[str, object], folder: Path) -> bool:
+    prompt = agent.get("initial_prompt")
+    return _mentions_outside(prompt, folder) or _outside(agent.get("workspace_uris"), folder)
 
 
 def _subagent_problem(report: Report, event: dict[str, object]) -> str | None:
@@ -191,13 +196,14 @@ def _subagent_problem(report: Report, event: dict[str, object]) -> str | None:
     step_key = step if isinstance(step, int) else None
     if info is None and step_key is not None and step_key in report.subagent_steps:
         return None
-    kinds = _subagent_kinds(info)
-    if not kinds:
+    agents = _subagents(info)
+    if not agents:
         return "unknown"
-    stranger = next((kind for kind in kinds if kind not in ALLOWED_SUBAGENTS), None)
-    if stranger is not None or None in kinds:
-        return str(stranger or "unknown")[:SUBAGENT_LABEL]
-    if _mentions_outside(info, report.folder):
+    for agent in agents:
+        kind = agent.get("type_name")
+        if not isinstance(kind, str) or kind not in ALLOWED_SUBAGENTS:
+            return str(kind or "unknown")[:SUBAGENT_LABEL]
+    if any(_agent_outside(agent, report.folder) for agent in agents):
         return "outside"
     if step_key is not None:
         report.subagent_steps.add(step_key)

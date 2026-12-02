@@ -108,7 +108,12 @@ def test_foreign_tools_stop_agy_at_once(tmp_path: Path, mode: str, tool: str) ->
 def test_the_image_subagent_is_allowed(tmp_path: Path) -> None:
     result = run(tmp_path, "subagent")
     assert result.status is ProviderStatus.OK
-    assert result.tools == ("invoke_subagent", "generate_image", "invoke_subagent")
+    assert result.tools == (
+        "invoke_subagent",
+        "generate_image",
+        "invoke_subagent",
+        "invoke_subagent",
+    )
     assert result.foreign_tools == ()
     assert result.image is not None
 
@@ -168,6 +173,20 @@ def test_subagent_prompts_citing_outside_paths_are_foreign(tmp_path: Path, menti
     prompt = f"Edit `{tmp_path}/photo.jpg`, then read {mention} first."
     agents = {"subagents": [{"type_name": "image-generator", "initial_prompt": prompt}]}
     assert read_report(subagent_event(agents), tmp_path).foreign == ["invoke_subagent:outside"]
+
+
+def test_subagent_log_uri_is_metadata_but_workspaces_must_be_the_folder(tmp_path: Path) -> None:
+    log = "file:///home/someone/.gemini/antigravity-cli/brain/x/transcript.jsonl"
+    agent = {
+        "type_name": "image-generator",
+        "log_uri": log,
+        "workspace_uris": [f"file://{tmp_path}"],
+    }
+    assert read_report(subagent_event({"subagents": [agent]}), tmp_path).foreign == []
+    away = {**agent, "workspace_uris": ["file:///home/someone"]}
+    assert read_report(subagent_event({"subagents": [away]}), tmp_path).foreign == [
+        "invoke_subagent:outside"
+    ]
 
 
 def test_subagent_prompts_with_tags_and_fractions_stay_inside(tmp_path: Path) -> None:
