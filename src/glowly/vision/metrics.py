@@ -67,6 +67,17 @@ def structure_map(a: Float, b: Float, floor: float) -> Float:
     return ((2 * cov + constant) / (var_x + var_y + constant)).astype(np.float32)
 
 
+def correlation_map(a: Float, b: Float, floor: float) -> Float:
+    x = (a @ LUMA).astype(np.float32)
+    y = (b @ LUMA).astype(np.float32)
+    mu_x, mu_y = _blur(x), _blur(y)
+    var_x = np.maximum(_blur(x * x) - mu_x * mu_x, 0.0)
+    var_y = np.maximum(_blur(y * y) - mu_y * mu_y, 0.0)
+    cov = _blur(x * y) - mu_x * mu_y
+    constant = floor * floor
+    return ((cov + constant) / (np.sqrt(var_x * var_y) + constant)).astype(np.float32)
+
+
 def gradient_ssim(a: Float, b: Float, mask: Mask | None = None) -> float:
     ssim_map = gradient_ssim_map(a, b)
     selected = ssim_map if mask is None else ssim_map[mask]

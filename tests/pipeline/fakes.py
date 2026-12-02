@@ -1,13 +1,19 @@
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import cv2
 import numpy as np
 from numpy.typing import NDArray
 
+from glowly.pipeline.generate import GenerationRequest, GenerationResult
 from glowly.pipeline.qc import Failure, ModelCheck
+from glowly.providers.base import ProviderStatus
 from glowly.vision.align import Alignment
 from glowly.vision.faces import NO_FACES, Face
+from glowly.vision.image import save_png
+from glowly.vision.oklab import srgb_to_linear_p3
 from glowly.vision.segmentation import Regions
+from glowly.vision.working import Original, ProfileKind, Source
 from tests.vision.synthetic import Scene
 
 GOOD_ALIGNMENT = Alignment(True, 0.95, 0.0, 0.0, 1.0, 0.0, 0.0)
@@ -81,3 +87,25 @@ class FakeSegmenter:
 
 def scene_detector(scene: Scene, shift: float = 0.0) -> FakeDetector:
     return FakeDetector(scene.landmarks, scene.size, shift)
+
+
+def original_from(image_srgb: NDArray[np.float32]) -> Original:
+    height, width = image_srgb.shape[:2]
+    source = Source("jpeg", 8, None, ProfileKind.MATRIX, None, width, height)
+    return Original(srgb_to_linear_p3(image_srgb), source, "")
+
+
+@dataclass
+class FakeGenerator:
+    folder: Path
+    outputs: list[ProviderStatus | NDArray[np.float32]]
+    requests: list[GenerationRequest] = field(default_factory=list[GenerationRequest])
+
+    def generate(self, request: GenerationRequest) -> GenerationResult:
+        self.requests.append(request)
+        item = self.outputs[min(len(self.requests), len(self.outputs)) - 1]
+        if isinstance(item, ProviderStatus):
+            return GenerationResult(item, None, f"fake {item.value}")
+        path = self.folder / f"out-{len(self.requests)}.png"
+        save_png(item, path)
+        return GenerationResult(ProviderStatus.OK, path, "")

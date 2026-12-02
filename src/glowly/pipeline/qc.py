@@ -7,16 +7,24 @@ import numpy as np
 from numpy.typing import NDArray
 
 from glowly.models.enums import Region
-from glowly.models.rules import FrameThresholds, ModelThresholds, RegionThresholds
+from glowly.models.rules import (
+    FinalThresholds,
+    FrameThresholds,
+    ModelThresholds,
+    RegionThresholds,
+)
 from glowly.vision.align import Alignment, align, warp
-from glowly.vision.color import srgb_to_lab
+from glowly.vision.color import mean_delta_e, srgb_to_lab
 from glowly.vision.faces import Face, FaceMetrics, compare_faces
-from glowly.vision.metrics import structure_map
+from glowly.vision.metrics import correlation_map, structure_map
 from glowly.vision.oklab import (
+    LUMA_709,
+    hue_distance,
     linear_p3_to_oklab,
     linear_p3_to_srgb,
     oklab_to_linear_p3,
     srgb_to_linear_p3,
+    vectorscope_angle,
 )
 from glowly.vision.segmentation import Regions, RegionSegmenter
 
@@ -26,6 +34,12 @@ Mask = NDArray[np.bool_]
 AFFINE_SAMPLES = 16
 AFFINE_RANK = 4
 HALF = 0.5
+SKIN_ITERATIONS = 4
+MIN_KNEE = 0.5
+MIN_GRAIN_SIGMA = 0.3
+CORRECTION_ROWS = 512
+KNEE_LONG_SIDE = 512
+KNEE_START = 0.95
 
 
 class Failure(StrEnum):
@@ -333,7 +347,8 @@ def check_model_output(
     coverage_small = resize_mask(coverage, small)
     composition = float(ssim_map[coverage_small].mean()) if coverage_small.any() else 0.0
     blob_small, blobs = _blobs(ssim_map, coverage_small, rules.blob_ssim, rules.blob_area)
-    blob = resize_mask(blob_small, size)
+    margin = cv2.dilate(blob_small.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    blob = resize_mask(margin, size)
     faces = _check_faces(original, aligned, detector, ssim_map, rules)
     valid = coverage & ~blob & ~faces.removed
     regions = _check_regions((original, aligned), segmenter, ssim_map, valid, rules)
@@ -360,3 +375,230 @@ def check_model_output(
         failures=tuple(sorted(set(failures), key=list(Failure).index)),
     )
     return check, aligned
+
+
+@dataclass(frozen=True)
+class Checkers:
+    detector: FaceFinder | None
+    segmenter: RegionSegmenter | None
+
+
+@dataclass(frozen=True)
+class ModelReference:
+    aligned: Float
+    valid: Mask
+    long_side: int
+    blur: float
+
+
+@dataclass(frozen=True)
+class FinalContext:
+    rules: FinalThresholds
+    skin_line_deg: float
+    grain_sigma: float
+    checkers: Checkers
+    reference: ModelReference | None = None
+
+
+@dataclass(frozen=True)
+class FinalCheck:
+    structure_ok: bool
+    structure: dict[str, float]
+    faces: FaceMetrics | None
+    look_delta_e: float | None
+    skin_corrected: bool
+    highlights_corrected: bool
+    warnings: tuple[str, ...]
+    skipped: tuple[str, ...]
+
+
+def analysis_view(linear_p3: Float, long_side: int) -> Float:
+    height, width = linear_p3.shape[:2]
+    size = coarse_size(width, height, long_side)
+    return linear_p3_to_srgb(resize_to(linear_p3, size))
+
+
+def _largest_component(mask: Mask) -> int:
+    if not mask.any():
+        return 0
+    count, _, stats, _ = cv2.connectedComponentsWithStats(mask.astype(np.uint8), connectivity=8)
+    return max((int(stats[index, cv2.CC_STAT_AREA]) for index in range(1, count)), default=0)
+
+
+def _structure(
+    original: Float, final: Float, context: FinalContext
+) -> tuple[dict[str, float], FaceMetrics | None, bool, Mask | None]:
+    rules = context.rules
+    correlation = correlation_map(original, final, rules.structure_floor)
+    low = correlation < rules.blob_correlation
+    structure = {"composition": float(correlation.mean())}
+    passed = structure["composition"] >= rules.composition_ssim
+    passed = passed and _largest_component(low) <= rules.blob_area * low.size
+    skin: Mask | None = None
+    if context.checkers.segmenter is not None:
+        regions = context.checkers.segmenter.segment(original)
+        skin = regions.skin
+        for name, mask in (
+            ("face", regions.face_skin),
+            ("hair", regions.hair),
+            ("clothes", regions.clothes),
+        ):
+            area = int(np.count_nonzero(mask))
+            if area:
+                structure[name] = float(correlation[mask].mean())
+                limit = rules.region_blob_share * area
+                passed = passed and _largest_component(low & mask) <= limit
+    faces: FaceMetrics | None = None
+    if context.checkers.detector is not None:
+        before = context.checkers.detector.detect(original)
+        after = context.checkers.detector.detect(final)
+        faces = compare_faces(before, after)
+        if before:
+            passed = (
+                passed
+                and (faces.nme or 0.0) <= rules.face_nme
+                and (faces.blendshape_max or 0.0) <= rules.face_blendshape
+            )
+    return structure, faces, passed, skin
+
+
+def _rotate_hue(lab: Float, degrees: Float | float) -> Float:
+    radians = np.radians(degrees)
+    cos, sin = np.cos(radians), np.sin(radians)
+    a, b = lab[..., 1], lab[..., 2]
+    rotated = lab.copy()
+    rotated[..., 1] = a * cos - b * sin
+    rotated[..., 2] = a * sin + b * cos
+    return rotated.astype(np.float32)
+
+
+def _skin_shift(view: Float, skin: Mask, line: float, tolerance: float) -> float:
+    lab = srgb_to_oklab(view)
+    total = 0.0
+    for _ in range(SKIN_ITERATIONS):
+        current = linear_p3_to_srgb(oklab_to_linear_p3(_rotate_hue(lab, total)))
+        angle = float(np.median(vectorscope_angle(current[skin])))
+        distance = float(hue_distance(np.array([angle]), line)[0])
+        if abs(distance) <= tolerance:
+            break
+        target = line + np.sign(distance) * tolerance
+        total -= float(hue_distance(np.array([angle]), target)[0])
+    return total
+
+
+def _blown(view: Float, level: float) -> Mask:
+    return np.asarray((view @ LUMA_709.astype(np.float32)) >= level)
+
+
+def _knee(view_original: Float, view_final: Float, rules: FinalThresholds) -> float | None:
+    height, width = view_final.shape[:2]
+    size = coarse_size(width, height, KNEE_LONG_SIDE)
+    before = _blown(resize_to(view_original, size), rules.clipped_level)
+    final = resize_to(view_final, size)
+    if float((_blown(final, rules.clipped_level) & ~before).mean()) <= rules.max_new_clipped:
+        return None
+    lab = srgb_to_oklab(final)
+    bright = lab[..., 0] > MIN_KNEE
+    candidates = lab[bright]
+    total = before.size
+    others = int(np.count_nonzero(_blown(final, rules.clipped_level) & ~before & ~bright))
+    fresh_before = ~before[bright]
+    knee = KNEE_START
+    while knee > MIN_KNEE:
+        view = linear_p3_to_srgb(oklab_to_linear_p3(shoulder(candidates, knee)))
+        fresh = int(np.count_nonzero(_blown(view, rules.clipped_level) & fresh_before))
+        if (fresh + others) / total <= rules.max_new_clipped:
+            return knee
+        knee -= rules.rolloff_step
+    return MIN_KNEE
+
+
+def shoulder(lab: Float, knee: float) -> Float:
+    shaped = lab.copy()
+    lightness = lab[..., 0]
+    span = 1.0 - knee
+    above = lightness > knee
+    compressed = knee + span * (1.0 - np.exp(-(lightness - knee) / span))
+    shaped[..., 0] = np.where(above, compressed, lightness)
+    return shaped.astype(np.float32)
+
+
+def _correct(final: Float, skin_shift: float, skin: Float | None, knee: float | None) -> Float:
+    def adjust(band_lab: Float, band_skin: Float | None) -> Float:
+        result = band_lab
+        if band_skin is not None and skin_shift:
+            result = _rotate_hue(result, skin_shift * band_skin)
+        if knee is not None:
+            result = shoulder(result, knee)
+        return result
+
+    corrected = np.empty(final.shape, dtype=np.float32)
+    for start in range(0, final.shape[0], CORRECTION_ROWS):
+        rows = slice(start, start + CORRECTION_ROWS)
+        lab = linear_p3_to_oklab(final[rows])
+        weights = skin[rows] if skin is not None else None
+        corrected[rows] = oklab_to_linear_p3(adjust(lab, weights))
+    return corrected
+
+
+def check_final(original: Float, final: Float, context: FinalContext) -> tuple[FinalCheck, Float]:
+    rules = context.rules
+    height, width = original.shape[:2]
+    view_original = analysis_view(original, rules.analysis_long_side)
+    view_final = analysis_view(final, rules.analysis_long_side)
+    sigma = context.grain_sigma * view_original.shape[1] / width
+    soft_original = _soften(view_original, sigma if sigma >= MIN_GRAIN_SIGMA else 0.0)
+    soft_final = _soften(view_final, sigma if sigma >= MIN_GRAIN_SIGMA else 0.0)
+    structure, faces, passed, skin = _structure(soft_original, soft_final, context)
+    skipped = tuple(
+        name
+        for name, checker in (
+            ("faces", context.checkers.detector),
+            ("regions", context.checkers.segmenter),
+        )
+        if checker is None
+    )
+    warnings: list[str] = []
+    look_delta_e: float | None = None
+    reference = context.reference
+    if reference is not None:
+        model_height, model_width = reference.aligned.shape[:2]
+        size = coarse_size(model_width, model_height, reference.long_side)
+        model_view = _soften(resize_to(reference.aligned, size), reference.blur)
+        final_view = _soften(resize_to(view_final, size), reference.blur)
+        look_delta_e = mean_delta_e(final_view, model_view, resize_mask(reference.valid, size))
+        if look_delta_e > rules.look_delta_e:
+            limit = f"{rules.look_delta_e:g}"
+            warnings.append(f"look is {look_delta_e:.1f} ΔE from the model output (limit {limit})")
+    if not passed:
+        check = FinalCheck(False, structure, faces, look_delta_e, False, False, (), skipped)
+        return check, final
+    skin_shift = 0.0
+    if skin is not None and skin.any():
+        skin_shift = _skin_shift(view_final, skin, context.skin_line_deg, rules.skin_tolerance_deg)
+    knee = _knee(view_original, view_final, rules)
+    corrected = final
+    full_skin: Float | None = None
+    if skin_shift and skin is not None:
+        resized = cv2.resize(
+            skin.astype(np.float32), (width, height), interpolation=cv2.INTER_LINEAR
+        )
+        blurred = cv2.GaussianBlur(resized, (0, 0), max(1.0, 0.01 * max(width, height)))
+        full_skin = np.asarray(blurred, dtype=np.float32)
+    if skin_shift or knee is not None:
+        corrected = _correct(final, skin_shift, full_skin, knee)
+    if skin_shift:
+        warnings.append("skin corrected")
+    if knee is not None:
+        warnings.append("highlights corrected")
+    check = FinalCheck(
+        True,
+        structure,
+        faces,
+        look_delta_e,
+        bool(skin_shift),
+        knee is not None,
+        tuple(warnings),
+        skipped,
+    )
+    return check, corrected

@@ -230,6 +230,21 @@ def to_encoded(linear_p3: NDArray[np.floating], source: Source) -> tuple[Float, 
     return encoded, output_icc
 
 
+def from_encoded(encoded: NDArray[np.floating], source: Source) -> Float:
+    space, _ = _output(source)
+    to_p3 = space.to_p3.T.astype(np.float32)
+    linear = np.empty(encoded.shape, dtype=np.float32)
+    for start in range(0, encoded.shape[0], BAND_ROWS):
+        rows = slice(start, start + BAND_ROWS)
+        band = np.asarray(encoded[rows], dtype=np.float32)
+        rgb = np.stack(
+            [curve.decode(band[..., channel]) for channel, curve in enumerate(space.curves)],
+            axis=-1,
+        ).astype(np.float32)
+        linear[rows] = (rgb.reshape(-1, CHANNELS) @ to_p3).reshape(band.shape)
+    return linear
+
+
 def quantize(encoded: NDArray[np.floating], bit_depth: int) -> Codes:
     if bit_depth == SIXTEEN_BITS:
         scaled = np.clip(encoded * SIXTEEN_BIT_MAX + 0.5, 0, SIXTEEN_BIT_MAX)

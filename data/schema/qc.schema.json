@@ -9,16 +9,22 @@
           "title": "Analysis Long Side",
           "type": "integer"
         },
+        "blob_area": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Blob Area",
+          "type": "number"
+        },
+        "blob_correlation": {
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "title": "Blob Correlation",
+          "type": "number"
+        },
         "clipped_level": {
           "maximum": 1.0,
           "minimum": 0.0,
           "title": "Clipped Level",
-          "type": "number"
-        },
-        "clothes_ssim": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Clothes Ssim",
           "type": "number"
         },
         "composition_ssim": {
@@ -37,18 +43,6 @@
           "title": "Face Nme",
           "type": "number"
         },
-        "face_ssim": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Face Ssim",
-          "type": "number"
-        },
-        "hair_ssim": {
-          "maximum": 1.0,
-          "minimum": 0.0,
-          "title": "Hair Ssim",
-          "type": "number"
-        },
         "look_delta_e": {
           "exclusiveMinimum": 0.0,
           "title": "Look Delta E",
@@ -58,6 +52,12 @@
           "exclusiveMinimum": 0.0,
           "maximum": 1.0,
           "title": "Max New Clipped",
+          "type": "number"
+        },
+        "region_blob_share": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Region Blob Share",
           "type": "number"
         },
         "rolloff_step": {
@@ -71,14 +71,21 @@
           "maximum": 90.0,
           "title": "Skin Tolerance Deg",
           "type": "number"
+        },
+        "structure_floor": {
+          "exclusiveMinimum": 0.0,
+          "maximum": 1.0,
+          "title": "Structure Floor",
+          "type": "number"
         }
       },
       "required": [
         "analysis_long_side",
         "composition_ssim",
-        "face_ssim",
-        "hair_ssim",
-        "clothes_ssim",
+        "structure_floor",
+        "blob_correlation",
+        "blob_area",
+        "region_blob_share",
         "face_nme",
         "face_blendshape",
         "look_delta_e",

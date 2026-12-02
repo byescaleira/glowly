@@ -1,3 +1,5 @@
+from collections.abc import Callable
+
 import numpy as np
 from numpy.typing import NDArray
 
@@ -116,3 +118,13 @@ def vectorscope_angle(encoded_srgb: NDArray[np.floating]) -> Double:
 
 def hue_distance(first: Double, second: Double | float) -> Double:
     return (np.asarray(first - second) + FULL_TURN / 2) % FULL_TURN - FULL_TURN / 2
+
+
+def map_rows(
+    image: NDArray[np.floating], function: Callable[[Float], Float], rows: int = 512
+) -> Float:
+    result = np.empty(image.shape, dtype=np.float32)
+    for start in range(0, image.shape[0], rows):
+        band = slice(start, start + rows)
+        result[band] = function(np.asarray(image[band], dtype=np.float32))
+    return result

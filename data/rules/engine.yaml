@@ -43,7 +43,7 @@ transfer:
   bins: 8
   regularization: 0.1
   smoothing: 0.25
-  coefficient_blur: 1.0
+  coefficient_blur: 2.0
   model_intensity: 0.7
   max_gain: 1.5
   band_rows: 512

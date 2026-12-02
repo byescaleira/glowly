@@ -28,9 +28,10 @@ model:
 final:
   analysis_long_side: 2048
   composition_ssim: 0.80
-  face_ssim: 0.90
-  hair_ssim: 0.85
-  clothes_ssim: 0.85
+  structure_floor: 0.01
+  blob_correlation: 0.5
+  blob_area: 0.005
+  region_blob_share: 0.05
   face_nme: 0.03
   face_blendshape: 0.15
   look_delta_e: 4.0

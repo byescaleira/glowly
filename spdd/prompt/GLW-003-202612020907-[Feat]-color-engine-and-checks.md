@@ -57,7 +57,7 @@ Definição de pronto:
 - **Given** o look `umbrella` (grão 0,35, tamanho 0,4) **When** a checagem final compara o resultado com o original **Then** a estrutura passa. **Given** o mesmo resultado com um bloco de 5% da área deslocado em 20 px **Then** a estrutura reprova.
 - **Given** a cena sintética de retrato em 4032 × 3024 e a versão dela no formato do E9 (grade local conhecida, reduzida a 1200 × 900 e com a textura trocada) **When** se mede o SSIM de gradiente entre as duas, na escala fina **Then** ele fica entre 0,14 e 0,33, como no E9.
 - **Given** essa saída no formato do E9 e a intensidade 0,7 **When** o modo `faithful` roda **Then**:
-  - o ΔE2000 médio entre o resultado reduzido e a saída do modelo, nos pixels válidos, é de no máximo 4 (critério 3 da 1.0);
+  - o ΔE2000 médio entre o resultado e a saída do modelo, na escala da transferência (os dois em 256 px, suavizados em 1 px) e nos pixels válidos, é de no máximo 4 (critério 3 da 1.0);
   - o ΔE2000 médio entre o resultado e o original com a grade verdadeira aplicada em resolução cheia é de no máximo 2;
   - o SSIM de gradiente entre o resultado e o original, na escala fina, é de pelo menos 0,95.
 
@@ -78,7 +78,7 @@ Definição de pronto:
   - o `look.cdl` é XML no namespace `urn:ASC:CDL:v1.2`, com `SOPNode` (`Slope`, `Offset`, `Power`) e `SatNode` (`Saturation`).
 - **Given** todos os pixels válidos de uma cor só, de modo que o ajuste da grade não tem posto cheio **When** o `faithful` roda **Then** a transferência cai para a `lut`, com `grid ill-conditioned; used the global LUT` no relatório.
 - **Given** um resultado cuja pele ficou no ângulo 140° do vetorscópio (Rec. 709) **When** a checagem final roda **Then** a pele volta para no máximo 133°, com `skin corrected` no relatório. **Given** a pele em 125° **Then** nada muda.
-- **Given** um resultado com 3% de pixels estourados novos (um canal ≥ 0,996) **When** a checagem final roda **Then** o rolloff baixa a fatia para no máximo 1%, com `highlights corrected` no relatório.
+- **Given** um resultado com 3% de pixels estourados novos (luma Rec. 709 ≥ 0,996) **When** a checagem final roda **Then** o rolloff baixa a fatia para no máximo 1%, com `highlights corrected` no relatório.
 - **Given** um resultado a ΔE2000 6 da saída do modelo **When** a checagem final roda **Then** ele é entregue com o aviso `look is 6.0 ΔE from the model output (limit 4)`.
 - **Given** um resultado com a estrutura reprovada (um bloco deslocado, simulando um bug) **When** o `glowly edit` roda **Then** nenhuma imagem editada é gravada, o `report.json` diz `structure_failed`, e a saída diz `the edit failed the identity check; nothing was written and the original is untouched`, código 1.
 - **Given** um gerador falso cuja primeira saída se desloca 5% e a segunda não **When** o pipeline roda no `faithful` com `max_attempts` 3 **Then**:
@@ -365,7 +365,7 @@ classDiagram
      1. O original é reduzido ao tamanho da saída do modelo (`INTER_AREA`), e as duas imagens vão para Oklab e são suavizadas com σ de 0,25 célula.
      2. Cada pixel válido entra nas células vizinhas com peso trilinear: 16 × 16 no espaço e 8 faixas de L.
      3. Cada célula resolve uma afim 3 × 4 de (L, a, b, 1) para (L', a', b') por mínimos quadrados, regularizada para a afim global com λ 0,1, por equações normais 4 × 4 empilhadas e resolvidas de uma vez. Uma célula sem amostras fica com a global.
-     4. Os coeficientes passam por um borrão gaussiano de 1 célula.
+     4. Os coeficientes passam por um borrão gaussiano de 2 células (`coefficient_blur`; era 1 no canvas aprovado e subiu na geração, com o ok do usuário, porque com 1 célula o SSIM do resultado contra o original ficava em 0,947, abaixo da meta de 0,95, e com 2 vai a 0,954).
      5. A aplicação no original em resolução cheia interpola os coeficientes de forma trilinear, com o próprio L do original como guia, em faixas de 512 linhas.
 
      A afim global sem posto cheio (`numpy.linalg.matrix_rank` < 4 nas amostras) é o "ajuste mal condicionado" do brief e cai para a `lut`.
@@ -399,10 +399,10 @@ classDiagram
         - o cabelo e a roupa com ΔE extra acima de 8 saem da máscara e ficam marcados como guardados.
      6. Uma fatia válida abaixo de 0,60 é a falha global `low_valid`.
    - **Checagem final (P11):**
-     - a estrutura é medida entre o resultado e o original reduzidos a até 2048 px, depois da suavização do grão: composição ≥ 0,80, rosto ≥ 0,90, cabelo e roupa ≥ 0,85, landmarks ≤ 0,03 e blendshapes ≤ 0,15, quando os modelos existem;
-     - o look contra o modelo é o ΔE2000 médio nos pixels válidos, na escala da saída do modelo: acima de 4, só aviso;
+     - a estrutura é medida entre o resultado e o original reduzidos a até 2048 px, depois da suavização do grão, pela correlação local da luminância (o termo de estrutura do SSIM, janela gaussiana de σ 1,5, piso de 0,01). Ela reprova quando a média global fica abaixo de 0,80, quando aparece uma mancha com correlação abaixo de 0,5 maior que 0,5% da foto ou que 5% da área do rosto, do cabelo ou da roupa, ou quando landmarks passam de 0,03 e blendshapes de 0,15, com os modelos presentes. As médias por região vão para o relatório. O SSIM de gradiente, previsto antes, dava cerca de 0,6 só pela curva tonal de um look sobre textura fina e reprovava os 32 looks; a troca entrou na geração, com o ok do usuário (32 de 32 passam, pior global 0,92, maior mancha 0,02%; um bloco deslocado de 5% cai para 0,14 dentro dele);
+     - o look contra o modelo é o ΔE2000 médio nos pixels válidos, na escala da transferência (256 px, suavizados em 1 px, como na P8): acima de 4, só aviso. Pixel a pixel, até uma transferência perfeita dava 6,5 numa saída no formato do E9, pela textura redesenhada; a troca entrou na geração, com o ok do usuário;
      - a pele é o ângulo mediano no plano CbCr Rec. 709 dos pixels de pele: fora de 123° ± 10°, o matiz da pele gira até a borda mais próxima, com a máscara suavizada;
-     - as altas luzes são os pixels com algum canal ≥ 0,996 no resultado e não no original: acima de 1%, um ombro em L desce o joelho em passos de 0,01 até a fatia ficar ≤ 1%.
+     - as altas luzes são os pixels com luma Rec. 709 ≥ 0,996 no resultado e não no original: acima de 1%, um ombro em L desce o joelho em passos de 0,01 até a fatia ficar ≤ 1%. A busca usa uma vista de até 512 px e só os pixels acima do joelho mínimo. Na geração, a definição prevista (algum canal ≥ 0,996) contava até 28% de cores saturadas fora do sRGB, que um ombro em L não resolve, e achatava as altas luzes de 12 looks; ela foi trocada com o ok do usuário.
 
      Uma estrutura reprovada não grava imagem nenhuma. Os detectores ausentes só cabem no `parametric`, e a checagem lista o que pulou.
    - **Novas tentativas** (`pipeline/retry.py`, função pura das tentativas e de `retry.yaml`):

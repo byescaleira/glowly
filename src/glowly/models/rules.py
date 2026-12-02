@@ -140,9 +140,10 @@ class ModelThresholds(Frozen):
 class FinalThresholds(Frozen):
     analysis_long_side: Annotated[int, Field(ge=256, le=8192)]
     composition_ssim: Unit
-    face_ssim: Unit
-    hair_ssim: Unit
-    clothes_ssim: Unit
+    structure_floor: Share
+    blob_correlation: Unit
+    blob_area: Share
+    region_blob_share: Share
     face_nme: Positive
     face_blendshape: Positive
     look_delta_e: Positive
